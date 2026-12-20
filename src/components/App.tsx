@@ -217,6 +217,22 @@ function Shell({
     s.setActiveNote(note.id);
   }, [api, flushPersist]);
 
+  const saveAsNote = useCallback(async () => {
+    flushPersist();
+    const s = storeRef.current;
+    const active = s.notes.find((n) => n.id === s.activeNoteId);
+    if (!active) return;
+    const newTitle = window.prompt('Save as new note title:', active.title || 'Untitled');
+    if (!newTitle || newTitle.trim() === '') return;
+    const note: Note = await api.notes.create({
+      title: newTitle.trim(),
+      content: active.content,
+    });
+    s.upsertNote(note);
+    s.setActiveNote(note.id);
+  }, [api, flushPersist]);
+
+
   const deleteNote = useCallback((id: string) => {
     void api.notes.delete(id);
     const s = storeRef.current;
@@ -514,6 +530,11 @@ function Shell({
           settings={store.settings}
           onSettingsChange={(patch) => store.setSettings(patch)}
           onExportWord={() => void exportCurrent('docx')}
+          onExportPdf={() => void exportCurrent('pdf')}
+          onExportHtml={() => void exportCurrent('html')}
+          onExportMd={() => void exportCurrent('md')}
+          onExportPrint={() => void exportCurrent('print')}
+          onSave={saveAsNote}
           onTransliterateSelection={() => editorRef.current?.transliterateSelection()}
           onOpenSettings={() => setDialog('settings')}
         />

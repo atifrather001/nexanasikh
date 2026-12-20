@@ -12,11 +12,17 @@ import {
   Image as ImageIcon,
   ListOrdered,
   FileDown,
-  Languages,
-  Type,
+  Save,
+  Printer,
+  FileCode,
+  BookOpen,
+  FileText,
+  Download,
   Palette,
+  Languages,
   AlignLeft,
   AlignRight,
+  Type,
 } from 'lucide-react';
 import { BIDI_MARKS } from '../lib/direction';
 import type { BidiMarkKey } from '../lib/direction';
@@ -28,6 +34,11 @@ interface FormatSidebarProps {
   settings: any;
   onSettingsChange: (patch: any) => void;
   onExportWord?: () => void;
+  onExportPdf?: () => void;
+  onExportHtml?: () => void;
+  onExportMd?: () => void;
+  onExportPrint?: () => void;
+  onSave?: () => void;
   onTransliterateSelection?: () => void;
   onOpenSettings?: () => void;
 }
@@ -45,6 +56,11 @@ function FormatSidebar({
   settings,
   onSettingsChange,
   onExportWord,
+  onExportPdf,
+  onExportHtml,
+  onExportMd,
+  onExportPrint,
+  onSave,
   onTransliterateSelection,
   onOpenSettings,
 }: FormatSidebarProps) {
@@ -115,10 +131,54 @@ function FormatSidebar({
         </button>
 
         {activeNote && (
-          <button className="rich-btn" style={{ marginTop: 6 }} onClick={() => onExportWord?.()}>
-            <FileDown size={14} /> Export Word (.docx)
+          <div style={{ marginBottom: 10 }}>
+            <div className="sidebar-section-title">Export</div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 6 }}>
+              <button
+                className="rich-btn"
+                onClick={() => onExportWord?.()}
+                title="Export to Microsoft Word (.docx)"
+              >
+                <FileDown size={13} /> Word (.docx)
+              </button>
+              <button
+                className="rich-btn"
+                onClick={() => onExportPdf?.()}
+                title="Export to PDF (.pdf)"
+              >
+                <FileText size={13} /> PDF (.pdf)
+              </button>
+              <button
+                className="rich-btn"
+                onClick={() => onExportHtml?.()}
+                title="Export to HTML (.html)"
+              >
+                <BookOpen size={13} /> HTML (.html)
+              </button>
+              <button
+                className="rich-btn"
+                onClick={() => onExportMd?.()}
+                title="Export to Markdown (.md)"
+              >
+                <FileCode size={13} /> Markdown (.md)
+              </button>
+            </div>
+          </div>
+        )}
+        {activeNote && (
+          <button className="rich-btn" style={{ marginTop: 6 }} onClick={() => onSave?.()}>
+            <Save size={13} /> Save As…
           </button>
         )}
+        <div style={{ marginTop: 4 }}>
+          <button
+            className="rich-btn"
+            onClick={() => onExportPrint?.()}
+            title="Print current note"
+          >
+            <Printer size={13} /> Print
+          </button>
+        </div>
 
         <div className="sidebar-divider" />
         <div className="sidebar-section-title">Writing direction</div>

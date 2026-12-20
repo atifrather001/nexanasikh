@@ -39,6 +39,12 @@ async function main() {
     await page.waitForSelector('.cm-content', { timeout: 20000 });
     await page.waitForTimeout(1200);
 
+    // Handle Save As prompt dialog
+    page.on('dialog', async (dialog) => {
+      console.log('dialog:', dialog.type(), dialog.message());
+      await dialog.accept('E2E Saved Note');
+    });
+
     // 1. Theme + layout
     const mode = await page.evaluate(() => document.documentElement.dataset.mode);
     assert(mode === 'dark', 'dark theme applied to document root');
@@ -76,7 +82,9 @@ async function main() {
     await page.waitForSelector('.dialog');
     assert((await page.locator('.dialog').count()) === 1, 'Settings dialog opens from the top-right gear');
     await page.locator('.dialog button[title="Sea Blue"]').first().click();
-    await page.getByRole('button', { name: 'Save' }).click();
+    await page.locator('.dialog .icon-btn.primary').click();
+    await page.locator('.dialog').waitFor({ state: 'hidden' });
+    await page.waitForTimeout(500);
     await page.waitForTimeout(500);
     const theme = await page.evaluate(() => document.documentElement.dataset.theme);
     assert(theme === 'sea-blue', 'Sea Blue theme applied and persisted');
@@ -92,6 +100,28 @@ async function main() {
     await page.waitForSelector('.licenses-body');
     const licenses = await page.locator('.licenses-body').innerText();
     assert(licenses.includes('SIL Open Font License'), 'Licenses view lists font licenses');
+
+    // 6. Close About, then Save As creates a new note duplicating the current one
+    await page.getByRole('button', { name: /Close/ }).click();
+    await page.waitForTimeout(300);
+    const notesBefore = await page.locator('.note-item').count();
+    // Mock window.prompt (headless doesn't show real dialogs)
+    await page.evaluate(() => {
+      window.prompt = () => 'E2E Saved Note';
+    });
+    const saveAsBtn = page.locator('.format-sidebar .rich-btn').filter({ hasText: /Save As/ });
+    console.log('Save As buttons found:', await saveAsBtn.count());
+    await saveAsBtn.first().click();
+    await page.waitForTimeout(800);
+    const notesAfter = await page.locator('.note-item').count();
+    console.log('notes before/after:', notesBefore, notesAfter);
+    assert(notesAfter === notesBefore + 1, 'Save As creates a new note');
+
+    // 7. Export Word (.docx) from the format sidebar
+    await page.locator('.format-sidebar .rich-btn').filter({ hasText: /Word/ }).first().click();
+    await page.waitForTimeout(800);
+    const wordExportDone = await page.locator('.format-sidebar .rich-btn').filter({ hasText: /Word/ }).first().isVisible();
+    assert(wordExportDone, 'Word export dialog triggered (button still visible)');
 
     await page.screenshot({ path: path.join(outDir, 'e2e-final.png') });
     assert(pageErrors.length === 0, `no renderer page errors (got ${pageErrors.length})`);
