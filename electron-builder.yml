@@ -1,6 +1,6 @@
 appId: com.nexasecure.nexanasikh
 productName: Nexanasikh
-publish: never
+publish: onTag
 copyright: Copyright © 2026 NexaSecure Cloud and AI
 directories:
   output: release
