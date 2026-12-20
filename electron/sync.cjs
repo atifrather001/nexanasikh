@@ -71,10 +71,7 @@ async function readDirNotes(dir) {
 }
 
 async function writeNote(dir, note) {
-  await storage.writeFileAtomic(
-    path.join(dir, `${note.id}${storage.NOTE_EXT}`),
-    storage.serializeNote(note),
-  );
+  await storage.writeNoteFile(dir, note);
 }
 
 function entryFor(note) {

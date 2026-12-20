@@ -31,6 +31,67 @@ function stripBom(text) {
 }
 
 /**
+ * Sanitize a note title into a filesystem-safe filename base.
+ * Replaces path separators and control characters, collapses whitespace,
+ * trims, and caps length. Falls back to "Untitled".
+ */
+function sanitizeTitle(title) {
+  const base = String(title ?? 'Untitled')
+    .replace(/[\u0000-\u001f\u007f-\u009f\/\\:*?\"<>|]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 120)
+    .trim();
+  return base || 'Untitled';
+}
+
+/**
+ * Build a unique filename in libraryDir for a given base (no extension).
+ * Tries `base.md`, then `base (1).md`, `base (2).md`, ...
+ */
+async function uniqueFilename(libraryDir, base) {
+  const candidates = [`${base}${NOTE_EXT}`];
+  let n = 1;
+  while (n < 100) {
+    candidates.push(`${base} (${n})${NOTE_EXT}`);
+    n += 1;
+  }
+  for (const name of candidates) {
+    try {
+      await fsp.access(path.join(libraryDir, name));
+      // file exists, try next
+    } catch {
+      return name;
+    }
+  }
+  // fallback: append a random suffix
+  return `${base}-${crypto.randomUUID().slice(0, 8)}${NOTE_EXT}`;
+}
+
+/**
+ * Find the filename of a note by scanning frontmatter IDs.
+ * Returns the filename (e.g. "My Note.md") or null if not found.
+ */
+async function findNoteFile(libraryDir, id) {
+  await ensureDir(libraryDir);
+  const entries = await fsp.readdir(libraryDir, { withFileTypes: true });
+  for (const entry of entries) {
+    if (!entry.isFile()) continue;
+    if (!entry.name.toLowerCase().endsWith(NOTE_EXT)) continue;
+    if (entry.name.startsWith('.')) continue;
+    const file = path.join(libraryDir, entry.name);
+    try {
+      const raw = await fsp.readFile(file, 'utf8');
+      const { meta } = parseFrontmatter(raw);
+      if (meta && meta.id === id) return entry.name;
+    } catch {
+      // ignore unreadable files
+    }
+  }
+  return null;
+}
+
+/**
  * Split a note file into front matter metadata and Markdown body.
  * Falls back to { meta: null, body } when no complete front matter block exists.
  */
@@ -169,6 +230,22 @@ async function writeFileAtomic(file, data) {
   await fsp.rename(tmp, file);
 }
 
+/**
+ * Write a note to a title-based filename. Finds any existing file by ID to
+ * preserve its filename; otherwise generates a unique filename from the
+ * title. Writes the note exactly as-is (metadata preserved).
+ */
+async function writeNoteFile(libraryDir, note) {
+  if (!note || typeof note !== 'object') throw new Error('Invalid note');
+  if (!isSafeId(note.id)) throw new Error('Invalid note id');
+  let fileName = await findNoteFile(libraryDir, note.id);
+  if (!fileName) {
+    fileName = await uniqueFilename(libraryDir, sanitizeTitle(note.title));
+  }
+  await writeFileAtomic(path.join(libraryDir, fileName), serializeNote(note));
+  return { fileName, note };
+}
+
 /** List every Markdown note in the library, including tombstones. */
 async function listNotes(libraryDir) {
   await ensureDir(libraryDir);
@@ -191,21 +268,32 @@ async function listNotes(libraryDir) {
 async function saveNote(libraryDir, note, options = {}) {
   if (!note || typeof note !== 'object') throw new Error('Invalid note');
   if (!isSafeId(note.id)) throw new Error('Invalid note id');
-  const previous = await readNoteFile(path.join(libraryDir, `${note.id}${NOTE_EXT}`)).catch(() => null);
+  // Read existing file (by ID scan) to preserve created date.
+  const existingFile = await findNoteFile(libraryDir, note.id);
+  let previousCreated = null;
+  if (existingFile) {
+    try {
+      const raw = await fsp.readFile(path.join(libraryDir, existingFile), 'utf8');
+      const { meta } = parseFrontmatter(raw);
+      if (meta && typeof meta.created === 'string') previousCreated = meta.created;
+    } catch {
+      // ignore read errors
+    }
+  }
   const now = nowIso();
   const saved = {
     id: note.id,
     title: typeof note.title === 'string' && note.title.trim() ? note.title : 'Untitled',
     content: typeof note.content === 'string' ? note.content : '',
-    created: note.created || (previous && previous.created) || now,
+    created: note.created || previousCreated || now,
     updated: options.preserveUpdated && note.updated ? note.updated : now,
     deleted: Boolean(note.deleted),
     deletedAt: note.deletedAt || null,
   };
-  await writeFileAtomic(
-    path.join(libraryDir, `${saved.id}${NOTE_EXT}`),
-    serializeNote(saved),
-  );
+  // Files are named by title, not ID. writeNoteFile finds the existing file
+  // by ID (preserving filename across saves/renames) or creates a unique
+  // title-based filename for new notes.
+  await writeNoteFile(libraryDir, saved);
   return saved;
 }
 
@@ -221,13 +309,15 @@ async function createNote(libraryDir, initial = {}) {
     deleted: false,
     deletedAt: null,
   };
-  await writeFileAtomic(path.join(libraryDir, `${note.id}${NOTE_EXT}`), serializeNote(note));
+  await writeNoteFile(libraryDir, note);
   return note;
 }
 
 async function deleteNote(libraryDir, id) {
   if (!isSafeId(id)) throw new Error('Invalid note id');
-  const file = path.join(libraryDir, `${id}${NOTE_EXT}`);
+  const fileName = await findNoteFile(libraryDir, id);
+  if (!fileName) throw new Error('Note not found');
+  const file = path.join(libraryDir, fileName);
   const note = await readNoteFile(file);
   const now = nowIso();
   const tombstone = { ...note, deleted: true, deletedAt: now, updated: now };
@@ -275,6 +365,8 @@ module.exports = {
   deleteNote,
   importNotes,
   writeFileAtomic,
+  writeNoteFile,
   ensureDir,
   deriveTitle,
+  sanitizeTitle,
 };
