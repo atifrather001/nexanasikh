@@ -9,6 +9,7 @@ on:
 
 env:
   VITE_CONFIG_NATIVE_IGNORE_WARNING: true
+  CI: "false"
 
 jobs:
   build-mac:
