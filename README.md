@@ -1,0 +1,150 @@
+# Nexanasikh
+
+A private, local-first Markdown writing studio for Urdu, Arabic and other
+right-to-left languages — inspired by [Katib](http://katibapp.com/) — built for
+**Windows 11** and **macOS Apple Silicon (Mac Studio, arm64 only)**.
+
+## Features (all of Katib, plus more)
+
+- **BiDi-aware Markdown editor** — automatic writing-direction detection per
+  paragraph; explicit LTR/RTL/Automatic control
+- **English → Urdu / Arabic transliteration** — type `Mein` and it becomes
+  `میں`; type `salam` → `سلام`; with ranked suggestions and a popover
+- **Auto-learned transliterations** — your preferred spellings are remembered
+- **Directional marks** — LRM, RLM, ALM, ZWJ, ZWNJ, LRE, RLE, PDF, LRO, RLO,
+  LRI, RLI, FSI, PDI (from Katib's Insert menu)
+- **Diacritics** — highlighting and stripping (Tashkeel)
+- **Numerals** — Western, Arabic-Indic, Persian
+- **Live HTML preview** — Bulaq, Furja, Layla, Tabriz, Classic and Custom themes
+- **Export** — PDF, HTML and Microsoft Word (.docx)
+- **Live statistics** — words, characters, letters, sentences, lines
+- **Typography** — bundled OFL fonts (Noto Naskh Arabic, Amiri, Kawkab Mono,
+  Scheherazade, Thabit, Noto Nastaliq Urdu, Syriac, …), font size, line height,
+  ligatures, kerning, responsive text sizing
+- **Night mode** and **light/dark/system appearance**
+- **Format sidebar** (`⌘T`) and **notes sidebar** (`⌘\`)
+- **Color themes** — Olive Green, Sea Green, Sea Blue, Mustard, Sage, Terracotta,
+  Dusty Rose, Lavender, Peach, Mocha, Matcha, Midnight, Cherry, Plum, Ocean, Sand,
+  Mint, Charcoal
+- **Cloud sync** — two-way folder sync with OneDrive, iCloud Drive, Google Drive,
+  Dropbox and Box (tombstone-safe, conflict copies preserved)
+- **About + Licenses dialog** — third-party software and OFL font notices,
+  matching Katib's credits layout
+- **Settings gear + About** — both in the top-right of the window
+
+## Stack
+
+- Electron 45 + React 19 + TypeScript + Vite
+- CodeMirror 6 editor with Markdown language support
+- `urdu-text-utils` (MIT) for Roman Urdu transliteration
+- `docx` for Word export, `DOMPurify` for HTML sanitization
+- Bundled SIL OFL 1.1 fonts
+
+## Project layout
+
+```
+Nexanasikh/
+├── electron/           # Main process (IPC, storage, sync, exports, menus)
+├── public/fonts/       # Bundled OFL fonts (copied from Katib)
+├── src/
+│   ├── components/     # React UI (editor, preview, sidebars, dialogs, title bar)
+│   ├── lib/            # settings, direction, stats, themes, transliteration, markdown
+│   ├── store/          # React state provider
+│   ├── types.ts        # Shared TypeScript types / preload API
+│   └── main.tsx
+├── tests/              # Vitest unit tests (29 passing)
+├── build/icon.png      # App icon (generated)
+├── electron-builder.yml # Packaging config (macOS arm64 + Windows x64)
+└── .github/workflows/release.yml  # CI: macOS arm64 + Windows x64 builds
+```
+
+## Scripts
+
+| Script | Purpose |
+|--------|---------|
+| `npm run dev` | Run Vite + Electron together (hot reload) |
+| `npm run build` | Type-check + Vite production build |
+| `npm test` | Run Vitest unit tests |
+| `npm run dist:mac` | Build & package **macOS arm64** (DMG + zip) |
+| `npm run dist:win` | Build & package **Windows x64** (NSIS installer) |
+| `npm run dist:dir` | Build an unpacked directory (unsigned) |
+
+## Builds
+
+- **macOS**: Apple Silicon (arm64) only — DMG and zip. No Intel build, as
+  requested.
+- **Windows**: x64 NSIS installer.
+- CI (GitHub Actions) builds both platforms on push to `main` and on release.
+
+There is no Intel Mac build — Nexanasikh targets macOS Apple Silicon only.
+
+## Transliteration examples
+
+| You type | Becomes |
+|----------|---------|
+| `Mein` | `میں` |
+| `aap kaise hain` | `آپ کیسے ہیں` |
+| `salam` | `سلام` |
+| `shukriya` | `شکریہ` |
+| `kitab` | `کتاب` |
+| `assalamu alaikum` | `السلام عليكم` |
+| `shalom` | `שלום` |
+
+## Licenses & third-party software
+
+Nexanasikh is MIT-licensed. It bundles open-source libraries (CodeMirror,
+markdown-it, urdu-text-utils, docx, DOMPurify, lucide-react, React, Electron)
+and fonts under the SIL Open Font License 1.1. Full notices are in the app under
+**About → Licenses** and mirror Katib's third-party software credits.
+
+The OFL permits bundling and redistribution with software, provided the copyright
+notice and license accompany each copy. Fonts may not be sold by themselves, and
+Reserved Font Names may not be used in derivatives without permission. Documents
+created with these fonts are not affected by the OFL.
+
+## Developing
+
+```bash
+git clone https://github.com/NexaSecureCloudAndAI/nexanasikh.git
+cd nexanasikh
+npm install
+npm run dev
+```
+
+The app opens with an empty local library at
+`~/Library/Application Support/Nexanasikh/library` (macOS) or
+`%APPDATA%/Nexanasikh/library` (Windows). Notes are plain Markdown files with a
+small YAML front-matter header, so they sync with any folder-based cloud
+provider and are easy to back up by hand.
+
+## Testing
+
+```bash
+npm test          # 29 Vitest unit tests
+npm run test:e2e  # Playwright + Electron smoke test (real app, isolated profile)
+```
+
+The e2e test launches the built Electron app with `NEXA_USER_DATA` pointing to a
+temporary directory, types `mein`, checks the transliteration popover offers
+`میں`, presses Space to confirm it becomes `میں`, checks `salam → سلام` via Tab,
+opens Settings and switches to the Sea Blue theme, and opens the About/Licenses
+dialogs.
+
+## Screenshots
+
+| Main window | Transliteration popover |
+| --- | --- |
+| ![Nexanasikh main window](docs/screenshots/main-dark.png) | ![Transliteration popover](docs/screenshots/transliteration.png) |
+
+| About | Settings |
+| --- | --- |
+| ![About dialog](docs/screenshots/about.png) | ![Settings dialog](docs/screenshots/settings.png) |
+
+| Sea Blue theme | Light mode |
+| --- | --- |
+| ![Sea Blue theme](docs/screenshots/sea-blue.png) | ![Light mode](docs/screenshots/main-light.png) |
+
+---
+
+Nexanasikh is a re-implementation inspired by Katib; it does not contain Katib's
+code or assets. Fonts are bundled under their original SIL OFL 1.1 licenses.

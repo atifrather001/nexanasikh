@@ -1,0 +1,48 @@
+appId: com.nexasecure.nexanasikh
+productName: Nexanasikh
+copyright: Copyright © 2026 NexaSecure Cloud and AI
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**
+  - electron/**
+  - package.json
+asar: true
+extraMetadata:
+  main: electron/main.cjs
+mac:
+  target:
+    - target: dmg
+      arch:
+        - arm64
+    - target: zip
+      arch:
+        - arm64
+  category: public.app-category.productivity
+  icon: build/icon.icns
+  identity: null
+  hardenedRuntime: false
+  gatekeeperAssess: false
+  minimumSystemVersion: "12.0"
+  artifactName: ${productName}-${version}-macOS-arm64.${ext}
+  extendInfo:
+    NSRequiresAquaSystemAppearance: false
+    LSApplicationCategoryType: public.app-category.productivity
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: build/icon.ico
+  artifactName: ${productName}-${version}-Windows-x64.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Nexanasikh
+dmg:
+  title: Nexanasikh ${version}
+  artifactName: ${productName}-${version}-macOS-arm64.${ext}
