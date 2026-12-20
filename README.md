@@ -4,6 +4,17 @@ A private, local-first Markdown writing studio for Urdu, Arabic and other
 right-to-left languages — inspired by [Katib](http://katibapp.com/) — built for
 **Windows 11** and **macOS Apple Silicon (Mac Studio, arm64 only)**.
 
+## Download
+
+Get the latest installers from [GitHub Releases](https://github.com/atifrather001/nexanasikh/releases/latest):
+
+- **macOS (Apple Silicon / arm64)**: `Nexanasikh-<version>-macOS-arm64.dmg` (or `.zip`)
+- **Windows 11 (x64)**: `Nexanasikh-<version>-Windows-x64.exe`
+
+To publish a new version: bump the version in `package.json`, commit, then push a
+`v<version>` tag — the GitHub Actions workflow builds both platforms and creates
+the release with the installers.
+
 ## Features (all of Katib, plus more)
 
 - **BiDi-aware Markdown editor** — automatic writing-direction detection per
