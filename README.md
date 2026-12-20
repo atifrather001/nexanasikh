@@ -15,6 +15,27 @@ To publish a new version: bump the version in `package.json`, commit, then push 
 `v<version>` tag — the GitHub Actions workflow builds both platforms and creates
 the release with the installers.
 
+### macOS first launch (Gatekeeper)
+
+Releases are **ad-hoc signed** but not notarized with a paid Apple Developer ID,
+so macOS may block the first launch after downloading:
+
+- **"Nexanasikh.app is damaged and can't be opened"** — the app is missing a valid
+  signature or still carries the Safari quarantine flag. In Terminal run:
+
+  ```bash
+  xattr -dr com.apple.quarantine /Applications/Nexanasikh.app
+  open /Applications/Nexanasikh.app
+  ```
+
+- Or open **System Settings → Privacy & Security**, scroll to Security, and click
+  **Open Anyway** for Nexanasikh.
+
+A fully seamless launch requires an Apple Developer ID certificate + notarization
+(`mac.notarize` in electron-builder or `xcrun notarytool`). Ad-hoc signing is
+applied automatically by `scripts/after-pack.cjs` so the bundle is at least
+internally valid.
+
 ## Features (all of Katib, plus more)
 
 - **BiDi-aware Markdown editor** — automatic writing-direction detection per
