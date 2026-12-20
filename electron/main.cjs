@@ -124,6 +124,13 @@ async function runSync(reason = 'manual') {
   emitSyncStatus({ state: 'syncing', folder: config.folder, message: null, reason });
   let result;
   try {
+    // Migrate legacy UUID-named files to title-based names on both sides.
+    try {
+      await storage.migrateFilenames(paths.libraryDir);
+    } catch {}
+    try {
+      await storage.migrateFilenames(config.folder);
+    } catch {}
     const state = await readSyncState();
     const { state: nextState, stats } = await sync.syncLibraries(
       paths.libraryDir,
@@ -911,6 +918,12 @@ if (!gotLock) {
       storage.ensureDir(paths.customFontsDir),
       storage.ensureDir(paths.exportsDir),
     ]);
+    // One-time-safe migration for libraries created before title-based filenames.
+    try {
+      await storage.migrateFilenames(paths.libraryDir);
+    } catch (error) {
+      console.error('Filename migration failed', error);
+    }
     registerIpc();
     buildMenu();
     createWindow();

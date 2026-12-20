@@ -1,7 +1,7 @@
 {
   "name": "nexanasikh",
   "productName": "Nexanasikh",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "private": true,
   "description": "A private, local-first Markdown writing studio for Urdu, Arabic and other right-to-left languages, with English-to-Urdu/Arabic transliteration, cloud folder sync and a modern colour-theme system. Windows 11 and macOS Apple Silicon.",
   "main": "electron/main.cjs",

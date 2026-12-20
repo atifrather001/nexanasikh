@@ -49,7 +49,7 @@ function sanitizeTitle(title) {
  * Build a unique filename in libraryDir for a given base (no extension).
  * Tries `base.md`, then `base (1).md`, `base (2).md`, ...
  */
-async function uniqueFilename(libraryDir, base) {
+async function uniqueFilename(libraryDir, base, excludeName = null) {
   const candidates = [`${base}${NOTE_EXT}`];
   let n = 1;
   while (n < 100) {
@@ -57,6 +57,7 @@ async function uniqueFilename(libraryDir, base) {
     n += 1;
   }
   for (const name of candidates) {
+    if (excludeName && name === excludeName) return name;
     try {
       await fsp.access(path.join(libraryDir, name));
       // file exists, try next
@@ -66,6 +67,15 @@ async function uniqueFilename(libraryDir, base) {
   }
   // fallback: append a random suffix
   return `${base}-${crypto.randomUUID().slice(0, 8)}${NOTE_EXT}`;
+}
+
+/** True when a filename already follows the title-based naming scheme. */
+function filenameMatchesTitle(fileName, title) {
+  const expected = sanitizeTitle(title);
+  const stem = String(fileName).replace(/\.md$/i, '');
+  const m = /^(.*) \(\d+\)$/.exec(stem);
+  const base = m ? m[1] : stem;
+  return base === expected;
 }
 
 /**
@@ -238,12 +248,49 @@ async function writeFileAtomic(file, data) {
 async function writeNoteFile(libraryDir, note) {
   if (!note || typeof note !== 'object') throw new Error('Invalid note');
   if (!isSafeId(note.id)) throw new Error('Invalid note id');
-  let fileName = await findNoteFile(libraryDir, note.id);
+  const existing = await findNoteFile(libraryDir, note.id);
+  let fileName = existing;
   if (!fileName) {
     fileName = await uniqueFilename(libraryDir, sanitizeTitle(note.title));
+  } else if (!filenameMatchesTitle(fileName, note.title)) {
+    // Title changed (or legacy UUID filename): rename to the title-based name.
+    fileName = await uniqueFilename(libraryDir, sanitizeTitle(note.title), existing);
   }
   await writeFileAtomic(path.join(libraryDir, fileName), serializeNote(note));
+  if (existing && existing !== fileName) {
+    await fsp.unlink(path.join(libraryDir, existing)).catch(() => {});
+  }
   return { fileName, note };
+}
+
+/**
+ * Rename legacy UUID-named files (and files whose name no longer matches
+ * their title) to title-based filenames. Safe to call repeatedly.
+ * Returns the number of files renamed.
+ */
+async function migrateFilenames(libraryDir) {
+  await ensureDir(libraryDir);
+  const entries = await fsp.readdir(libraryDir, { withFileTypes: true });
+  let renamed = 0;
+  for (const entry of entries) {
+    if (!entry.isFile()) continue;
+    if (!entry.name.toLowerCase().endsWith(NOTE_EXT)) continue;
+    if (entry.name.startsWith('.')) continue;
+    const file = path.join(libraryDir, entry.name);
+    try {
+      const raw = await fsp.readFile(file, 'utf8');
+      const { meta } = parseFrontmatter(raw);
+      if (!meta || typeof meta.id !== 'string') continue;
+      const title = typeof meta.title === 'string' && meta.title.trim() ? meta.title : 'Untitled';
+      if (filenameMatchesTitle(entry.name, title)) continue;
+      const note = parseNote(raw, {});
+      await writeNoteFile(libraryDir, note);
+      renamed += 1;
+    } catch {
+      // ignore unreadable or non-note files
+    }
+  }
+  return renamed;
 }
 
 /** List every Markdown note in the library, including tombstones. */
@@ -366,6 +413,8 @@ module.exports = {
   importNotes,
   writeFileAtomic,
   writeNoteFile,
+  migrateFilenames,
+  filenameMatchesTitle,
   ensureDir,
   deriveTitle,
   sanitizeTitle,
