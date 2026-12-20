@@ -1,8 +1,8 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import type { Settings, TranslitTarget } from '../types';
 import { getTheme, THEMES, DEFAULT_THEME_ID } from '../lib/themes';
 import { FONTS, CUSTOM_FONT_FAMILY, getFontSpec } from '../lib/fonts';
-import { Settings as SettingsIcon, FolderOpen, Save } from 'lucide-react';
+import { Settings as SettingsIcon, FolderOpen, Save, Cloud, RefreshCw } from 'lucide-react';
 
 interface SettingsDialogProps {
   settings: Settings;
@@ -28,6 +28,29 @@ export default function SettingsDialog({
   onClose,
 }: SettingsDialogProps) {
   const [values, setValues] = useState<Settings>(settings);
+  const [syncStatus, setSyncStatus] = useState<any>(null);
+  const [cloudFolders, setCloudFolders] = useState<any[]>([]);
+
+  useEffect(() => {
+    let alive = true;
+    window.nexa.sync
+      .status()
+      .then((status) => {
+        if (alive && status) setSyncStatus(status);
+      })
+      .catch(() => {});
+    void window.nexa.sync
+      .detect()
+      .then((folders) => {
+        if (alive) setCloudFolders(folders || []);
+      })
+      .catch(() => {});
+    const off = window.nexa.sync.onStatus((status) => setSyncStatus(status));
+    return () => {
+      alive = false;
+      if (typeof off === 'function') off();
+    };
+  }, []);
 
   const set = (key: string, value: unknown) => {
     setValues((prev) => ({ ...prev, [key]: value }));
@@ -269,7 +292,16 @@ export default function SettingsDialog({
                 {values.sync.enabled ? 'on' : 'off'}
               </button>
             </div>
-            <div style={{ marginTop: 8 }}>
+            <div className="setting-toggle">
+              <span>Auto sync</span>
+              <button
+                className={`badge ${values.sync.autoSync ? 'on' : ''}`}
+                onClick={() => set('sync', { ...values.sync, autoSync: !values.sync.autoSync })}
+              >
+                {values.sync.autoSync ? 'on' : 'off'}
+              </button>
+            </div>
+            <div style={{ marginTop: 10, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               <button
                 className="small-btn"
                 onClick={async () => {
@@ -282,8 +314,56 @@ export default function SettingsDialog({
                 <FolderOpen size={13} /> Choose sync folder
               </button>
               {values.sync.folder && (
-                <div style={{ marginTop: 6, fontSize: 11.5, color: 'var(--text-muted)' }}>{values.sync.folder}</div>
+                <button
+                  className="small-btn"
+                  onClick={() => void window.nexa.sync.openFolder(values.sync.folder || undefined)}
+                >
+                  <FolderOpen size={13} /> Open sync folder
+                </button>
               )}
+              <button
+                className="small-btn"
+                title="Sync now using the saved sync folder"
+                onClick={() => void window.nexa.sync.run()}
+              >
+                <RefreshCw size={13} /> Sync now
+              </button>
+            </div>
+            {values.sync.folder ? (
+              <div style={{ marginTop: 8, fontSize: 11.5, color: 'var(--text-muted)', wordBreak: 'break-all' }}>
+                <span style={{ fontWeight: 600 }}>Sync folder:</span> {values.sync.folder}
+              </div>
+            ) : (
+              <div style={{ marginTop: 8, fontSize: 11.5, color: 'var(--text-faint)' }}>
+                No sync folder chosen yet. Pick one of the detected cloud folders below, or choose a folder.
+              </div>
+            )}
+            {syncStatus && (
+              <div style={{ marginTop: 6, fontSize: 11.5, color: 'var(--text-faint)' }}>
+                Sync status: {syncStatus.state}
+                {syncStatus.lastSyncAt ? ` · last synced ${new Date(syncStatus.lastSyncAt).toLocaleString()}` : ''}
+                {syncStatus.message ? ` · ${syncStatus.message}` : ''}
+              </div>
+            )}
+            {cloudFolders.length > 0 && (
+              <div style={{ marginTop: 10 }}>
+                <div className="field-label" style={{ marginBottom: 4 }}>Detected cloud folders — click to use</div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  {cloudFolders.map((f: any) => (
+                    <button
+                      key={f.path}
+                      className="small-btn"
+                      title={`${f.provider}: ${f.path}`}
+                      onClick={() => set('sync', { ...values.sync, folder: f.suggestedPath, enabled: true })}
+                    >
+                      <Cloud size={13} /> {f.provider}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            <div className="setting-note">
+              Notes are saved as Markdown files named by note ID inside the sync folder; the note title is stored inside each file's front matter. Saving a note automatically syncs it. Press Save after changing the folder.
             </div>
           </section>
         </div>
