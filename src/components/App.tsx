@@ -5,13 +5,14 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import type { Note } from '../types';
+import type { Note, TranslitTarget } from '../types';
 import type { EditorApi } from './Editor';
 import { StoreProvider, useStore } from '../store/StoreProvider';
 import { mergeSettings } from '../lib/settings';
 import { applyTheme, resolveColorMode, PAPER_PALETTE } from '../lib/themes';
 import { keyEventToCommand, isTypingTarget } from '../lib/keymap';
 import { resolveDirection } from '../lib/direction';
+import { normalizeKey } from '../lib/transliterate';
 import { buildDocumentHtml } from '../lib/htmlDoc';
 import { collectFontEmbedMap } from '../lib/exportFonts';
 import TitleBar from './TitleBar';
@@ -232,6 +233,20 @@ function Shell({
     s.setActiveNote(note.id);
   }, [api, flushPersist]);
 
+
+  const learnTransliteration = useCallback(
+    (target: TranslitTarget, word: string, candidate: string) => {
+      const s = storeRef.current;
+      const learned = s.settings.learnedTransliterations || { urdu: {}, arabic: {}, hebrew: {} };
+      void s.setSettings({
+        learnedTransliterations: {
+          ...learned,
+          [target]: { ...(learned[target] || {}), [normalizeKey(word)]: candidate },
+        },
+      });
+    },
+    [],
+  );
 
   const deleteNote = useCallback((id: string) => {
     void api.notes.delete(id);
@@ -559,6 +574,7 @@ function Shell({
             note={activeNote}
             settings={store.settings}
             onChange={handleContentChange}
+            onLearnTransliteration={learnTransliteration}
           />
         </div>
         <Preview

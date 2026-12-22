@@ -50,6 +50,7 @@ interface EditorProps {
   settings: any;
   onChange: (content: string, title?: string) => void;
   onDirectionChange?: (direction: 'ltr' | 'rtl') => void;
+  onLearnTransliteration?: (target: TranslitTarget, word: string, candidate: string) => void;
 }
 
 interface Suggestion {
@@ -133,7 +134,7 @@ function getWordAtCursor(view: EditorView): WordContext | null {
 }
 
 const Editor = forwardRef<EditorApi, EditorProps>(
-  ({ note, settings, onChange, onDirectionChange }, ref) => {
+  ({ note, settings, onChange, onDirectionChange, onLearnTransliteration }, ref) => {
     const containerRef = useRef<HTMLDivElement | null>(null);
     const viewRef = useRef<EditorView | null>(null);
     const onChangeRef = useRef(onChange);
@@ -149,6 +150,8 @@ const Editor = forwardRef<EditorApi, EditorProps>(
     const [, forceRender] = useState(0);
     const directionCbRef = useRef(onDirectionChange);
     directionCbRef.current = onDirectionChange;
+    const learnCbRef = useRef(onLearnTransliteration);
+    learnCbRef.current = onLearnTransliteration;
 
     const updateSuggestion = (value: Suggestion | null) => {
       suggestionRef.current = value;
@@ -229,6 +232,9 @@ const Editor = forwardRef<EditorApi, EditorProps>(
       if (!sug) return;
       const idx = typeof index === 'number' ? index : sug.index;
       const candidate = sug.candidates[idx] ?? sug.candidates[0];
+      if (candidate !== sug.candidates[0]) {
+        learnCbRef.current?.(sug.target, sug.word, candidate);
+      }
       applyCandidate(view, sug, candidate);
     };
 
@@ -493,6 +499,9 @@ const Editor = forwardRef<EditorApi, EditorProps>(
                 sug && sug.word === ctx.word
                   ? sug.candidates[sug.index] ?? candidates[0]
                   : candidates[0];
+              if (candidate !== candidates[0]) {
+                learnCbRef.current?.(target, ctx.word, candidate);
+              }
               view.dispatch({
                 changes: { from: ctx.from, to: ctx.to, insert: `${candidate} ` },
                 selection: { anchor: ctx.from + candidate.length + 1 },

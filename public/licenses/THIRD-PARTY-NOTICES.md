@@ -14,6 +14,10 @@ Nexanasikh is MIT-licensed (Copyright © 2026 NexaSecure Cloud and AI).
 - unicode-name — MIT
 - Vite, TypeScript, Vitest — MIT
 
+## Transliteration data
+- Urdu Roman Dictionary — MIT — https://github.com/Dragon745/urdu-roman-dictionary
+- Urdu-ngrams unigram frequencies — MIT — https://github.com/khazeena/Urdu-ngrams
+
 ## Fonts
 All bundled fonts are licensed under the SIL Open Font License 1.1; see OFL-1.1.txt.
 

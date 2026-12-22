@@ -1,5 +1,6 @@
 import { romanToUrdu, romanize } from 'urdu-text-utils';
 import type { TranslitTarget } from '../types';
+import { URDU_FREQ_LEXICON, URDU_RARE_LEXICON } from './urduLexicon';
 import {
   ARABIC_PHRASES,
   ARABIC_ROMANIZATION,
@@ -232,6 +233,13 @@ const COMPILED_PHRASES: Record<TranslitTarget, CompiledPhrase[]> = {
  * Convert one Romanized word into ranked candidate spellings for a target
  * language. The first candidate is the "best" one used by auto-commit.
  */
+/** urdu-text-utils' rule engine has no c/x rules and leaves them as Latin.
+ *  Normalise those English digraphs first so a phonetic Urdu word is produced. */
+function urduRuleOutput(raw: string): string {
+  let w = raw.toLowerCase().replace(/c(?!h)/g, 'ch').replace(/x/g, 'ks');
+  return romanToUrdu(w);
+}
+
 export function transliterateWord(
   word: string,
   target: TranslitTarget,
@@ -252,9 +260,15 @@ export function transliterateWord(
 
   if (target === 'urdu') {
     push(URDU_OVERRIDES[key]);
-    push(romanToUrdu(raw));
+    // Frequency-ranked lexicon of common Urdu words (Dragon745 dictionary +
+    // khazeena unigram frequencies). The most frequent spelling comes first.
+    const freq = URDU_FREQ_LEXICON[key];
+    if (freq) for (const candidate of freq.split('|')) push(candidate);
+    push(urduRuleOutput(raw));
     for (const alt of URDU_ALT[key] || []) push(alt);
     push(ARABIC_WORDS[key]);
+    // Rare dictionary entries are offered only after the rule-based candidates.
+    push(URDU_RARE_LEXICON[key]);
   } else if (target === 'arabic') {
     push(ARABIC_WORDS[key]);
     for (const candidate of ruleCandidates(key, 'arabic', maxCandidates)) push(candidate);

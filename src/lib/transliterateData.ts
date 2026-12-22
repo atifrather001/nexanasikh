@@ -622,6 +622,23 @@ export const URDU_OVERRIDES: Record<string, string> = {
   mumkin: 'ممکن',
   zaroori: 'ضروری',
   zaruri: 'ضروری',
+  // common roman spellings that the dictionary spells differently
+  jaana: 'جانا',
+  jaata: 'جاتا',
+  jaati: 'جاتی',
+  jaate: 'جاتے',
+  jaane: 'جانے',
+  jaayega: 'جائے گا',
+  jaayegi: 'جائے گی',
+  jaayenge: 'جائیں گے',
+  akela: 'اکیلا',
+  akeli: 'اکیلی',
+  akele: 'اکیلے',
+  baccha: 'بچہ',
+  bacchi: 'بچی',
+  kaccha: 'کچا',
+  kachcha: 'کچا',
+  kachchi: 'کچی',
 };
 
 export const URDU_ALT: Record<string, string[]> = {
