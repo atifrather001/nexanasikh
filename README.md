@@ -1,6 +1,8 @@
 # Nexanasikh
 
-A private, local-first Markdown writing studio for Urdu, Arabic and other
+**[Download Nexanasikh](https://atifrather001.github.io/nexanasikh/)**
+
+A free, open source, local-first Markdown editor for Urdu, Arabic and other
 right-to-left languages — inspired by [Katib](http://katibapp.com/) — built for
 **Windows 11** and **macOS Apple Silicon (Mac Studio, arm64 only)**.
 
@@ -137,7 +139,7 @@ created with these fonts are not affected by the OFL.
 ## Developing
 
 ```bash
-git clone https://github.com/NexaSecureCloudAndAI/nexanasikh.git
+git clone https://github.com/atifrather001/nexanasikh.git
 cd nexanasikh
 npm install
 npm run dev
