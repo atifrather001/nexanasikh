@@ -19,12 +19,12 @@ the release with the installers.
 
 ### Updating
 
-Click **Check for Updates** in **Settings**, in **About**, or in the app menu on
+From version 1.1.0, click **Check for Updates** in **Settings**, in **About**, or in the app menu on
 macOS. If there's a newer release, Nexanasikh downloads the installer for your
 computer into Downloads, checks it against the checksum GitHub publishes, and
 opens it. Quit Nexanasikh and finish the install as usual. It only looks for
-updates when you click. Versions up to 1.0.7 don't have the button, so download
-the next version once by hand.
+updates when you click. Older versions don't have the button, so download
+1.1.0 or later once by hand.
 
 ### macOS first launch (Gatekeeper)
 

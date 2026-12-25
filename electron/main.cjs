@@ -297,7 +297,9 @@ async function findVaultFile(fileName) {
   throw new Error('Font not found');
 }
 
-// Check for Updates: the work is in updates.cjs; About and Settings both show its state.
+// Check for Updates: the work is in updates.cjs. The update window (from the menu),
+// About and Settings all show its state.
+let updateWindow = null;
 const updater = createUpdater({
   appName: APP_NAME,
   version: app.getVersion(),
@@ -311,6 +313,42 @@ const updater = createUpdater({
   onState: (state) => broadcast('updates:state', state),
 });
 
+// From the menu: check right away and show the result in its own small window.
+function checkForUpdates() {
+  void updater.run();
+  if (updateWindow) {
+    updateWindow.show();
+    updateWindow.focus();
+    return;
+  }
+  updateWindow = new BrowserWindow({
+    width: 440,
+    height: 210,
+    useContentSize: true,
+    resizable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    show: false,
+    title: 'Check for Updates',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#171B21' : '#F4F6F8',
+    titleBarStyle: IS_MAC ? 'hiddenInset' : 'default',
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'updatesPreload.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+  updateWindow.setMenu(null);
+  updateWindow.loadFile(path.join(__dirname, 'updates.html'));
+  updateWindow.once('ready-to-show', () => updateWindow?.show());
+  updateWindow.on('closed', () => {
+    updateWindow = null;
+  });
+}
+
 function registerIpc() {
   ipcMain.handle('updates:get', () => updater.state());
   ipcMain.on('updates:act', (_event, action) => {
@@ -318,6 +356,7 @@ function registerIpc() {
     else if (action === 'cancel') updater.cancel();
     else if (action === 'quit') app.quit();
   });
+  ipcMain.on('updates:close', () => updateWindow?.close());
 
   ipcMain.handle('app:info', () => ({
     name: APP_NAME,
@@ -638,7 +677,7 @@ function buildMenu() {
       label: APP_NAME,
       submenu: [
         cmd('About Nexanasikh', 'app.about'),
-        cmd('Check for Updates…', 'app.checkUpdates'),
+        { label: 'Check for Updates…', click: checkForUpdates },
         sep,
         cmd('Settings…', 'app.settings', 'Cmd+,'),
         sep,
@@ -957,7 +996,7 @@ if (!gotLock) {
     }, 20000);
 
     app.on('activate', () => {
-      if (BrowserWindow.getAllWindows().length === 0) createWindow();
+      if (!mainWindow) createWindow();
     });
   });
 
