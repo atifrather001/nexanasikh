@@ -24,7 +24,7 @@ import AboutDialog from './AboutDialog';
 import SettingsDialog from './SettingsDialog';
 import StatusBar from './StatusBar';
 
-const REPO_URL = 'https://github.com/NexaSecureCloudAndAI/nexanasikh';
+const REPO_URL = 'https://github.com/atifrather001/nexanasikh';
 
 const WELCOME_TITLE = 'Welcome to Nexanasikh';
 

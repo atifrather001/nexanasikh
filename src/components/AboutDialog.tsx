@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Bug, ScrollText, Copy, X, ArrowLeft } from 'lucide-react';
 import { useUpdates } from './useUpdates';
 
-const REPO_URL = 'https://github.com/NexaSecureCloudAndAI/nexanasikh';
+const REPO_URL = 'https://github.com/atifrather001/nexanasikh';
 
 function GithubMark({ size = 15 }: { size?: number }) {
   return (
