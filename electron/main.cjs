@@ -9,6 +9,7 @@ const {
   shell,
   clipboard,
   nativeTheme,
+  net,
 } = require('electron');
 const path = require('node:path');
 const fsp = require('node:fs/promises');
@@ -17,6 +18,8 @@ const os = require('node:os');
 
 const storage = require('./storage.cjs');
 const sync = require('./sync.cjs');
+const { createUpdater } = require('./updates.cjs');
+const { installerName } = require('./installers.cjs');
 const MarkdownIt = require('markdown-it');
 const { Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType, ListLevel } = require('docx');
 
@@ -294,7 +297,67 @@ async function findVaultFile(fileName) {
   throw new Error('Font not found');
 }
 
+// Check for Updates: the work is in updates.cjs. The update window (from the menu),
+// About and Settings all show its state.
+let updateWindow = null;
+const updater = createUpdater({
+  appName: APP_NAME,
+  version: app.getVersion(),
+  repoUrl: 'https://github.com/atifrather001/nexanasikh',
+  platform: process.platform,
+  installerName: (version) => installerName(version, process.platform),
+  downloadsDir: () => app.getPath('downloads'),
+  fetch: (url, init) => net.fetch(url, init),
+  openPath: (file) => shell.openPath(file),
+  reveal: (file) => shell.showItemInFolder(file),
+  onState: (state) => broadcast('updates:state', state),
+});
+
+// From the menu: check right away and show the result in its own small window.
+function checkForUpdates() {
+  void updater.run();
+  if (updateWindow) {
+    updateWindow.show();
+    updateWindow.focus();
+    return;
+  }
+  updateWindow = new BrowserWindow({
+    width: 440,
+    height: 210,
+    useContentSize: true,
+    resizable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    show: false,
+    title: 'Check for Updates',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#171B21' : '#F4F6F8',
+    titleBarStyle: IS_MAC ? 'hiddenInset' : 'default',
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'updatesPreload.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+  updateWindow.setMenu(null);
+  updateWindow.loadFile(path.join(__dirname, 'updates.html'));
+  updateWindow.once('ready-to-show', () => updateWindow?.show());
+  updateWindow.on('closed', () => {
+    updateWindow = null;
+  });
+}
+
 function registerIpc() {
+  ipcMain.handle('updates:get', () => updater.state());
+  ipcMain.on('updates:act', (_event, action) => {
+    if (action === 'run') void updater.run();
+    else if (action === 'cancel') updater.cancel();
+    else if (action === 'quit') app.quit();
+  });
+  ipcMain.on('updates:close', () => updateWindow?.close());
+
   ipcMain.handle('app:info', () => ({
     name: APP_NAME,
     version: app.getVersion(),
@@ -614,6 +677,7 @@ function buildMenu() {
       label: APP_NAME,
       submenu: [
         cmd('About Nexanasikh', 'app.about'),
+        { label: 'Check for Updates…', click: checkForUpdates },
         sep,
         cmd('Settings…', 'app.settings', 'Cmd+,'),
         sep,
@@ -932,7 +996,7 @@ if (!gotLock) {
     }, 20000);
 
     app.on('activate', () => {
-      if (BrowserWindow.getAllWindows().length === 0) createWindow();
+      if (!mainWindow) createWindow();
     });
   });
 

@@ -17,6 +17,15 @@ To publish a new version: bump the version in `package.json`, commit, then push 
 `v<version>` tag — the GitHub Actions workflow builds both platforms and creates
 the release with the installers.
 
+### Updating
+
+From version 1.1.0, click **Check for Updates** in **Settings**, in **About**, or in the app menu on
+macOS. If there's a newer release, Nexanasikh downloads the installer for your
+computer into Downloads, checks it against the checksum GitHub publishes, and
+opens it. Quit Nexanasikh and finish the install as usual. It only looks for
+updates when you click. Older versions don't have the button, so download
+1.1.0 or later once by hand.
+
 ### macOS first launch (Gatekeeper)
 
 Releases are **ad-hoc signed** but not notarized with a paid Apple Developer ID,

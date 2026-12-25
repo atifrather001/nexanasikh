@@ -107,6 +107,14 @@ export interface ExportFilePayload {
   filters?: { name: string; extensions: string[] }[];
 }
 
+export interface UpdateState {
+  status: 'idle' | 'checking' | 'current' | 'downloading' | 'ready' | 'error';
+  current: string;
+  text: string;
+  button: string;
+  action: 'run' | 'cancel' | 'quit';
+}
+
 export interface NexaApi {
   platform: string;
   app: {
@@ -116,6 +124,11 @@ export interface NexaApi {
     onMenuCommand: (callback: (id: string) => void) => () => void;
     onOpenedNote: (callback: (id: string) => void) => () => void;
     onE2EReady: (callback: () => void) => () => void;
+  };
+  updates: {
+    get: () => Promise<UpdateState>;
+    act: (action: UpdateState['action']) => void;
+    onState: (callback: (state: UpdateState) => void) => () => void;
   };
   window: {
     minimize: () => Promise<void>;

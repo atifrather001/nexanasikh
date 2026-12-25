@@ -26,6 +26,16 @@ const api = {
     },
   },
 
+  updates: {
+    get: () => ipcRenderer.invoke('updates:get'),
+    act: (action) => ipcRenderer.send('updates:act', action),
+    onState: (callback) => {
+      const listener = (_event, state) => callback(state);
+      ipcRenderer.on('updates:state', listener);
+      return () => ipcRenderer.removeListener('updates:state', listener);
+    },
+  },
+
   window: {
     minimize: () => ipcRenderer.invoke('window:action', 'minimize'),
     toggleMaximize: () => ipcRenderer.invoke('window:action', 'toggle-maximize'),

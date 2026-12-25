@@ -3,6 +3,7 @@ import type { Settings, TranslitTarget } from '../types';
 import { getTheme, THEMES, DEFAULT_THEME_ID } from '../lib/themes';
 import { FONTS, CUSTOM_FONT_FAMILY, getFontSpec } from '../lib/fonts';
 import { Settings as SettingsIcon, FolderOpen, Save, Cloud, RefreshCw } from 'lucide-react';
+import { useUpdates } from './useUpdates';
 
 interface SettingsDialogProps {
   settings: Settings;
@@ -30,6 +31,7 @@ export default function SettingsDialog({
   const [values, setValues] = useState<Settings>(settings);
   const [syncStatus, setSyncStatus] = useState<any>(null);
   const [cloudFolders, setCloudFolders] = useState<any[]>([]);
+  const updates = useUpdates();
 
   useEffect(() => {
     let alive = true;
@@ -366,6 +368,25 @@ export default function SettingsDialog({
               Notes are saved as Markdown files named by note ID inside the sync folder; the note title is stored inside each file's front matter. Saving a note automatically syncs it. Press Save after changing the folder.
             </div>
           </section>
+
+          {updates && (
+            <section style={{ marginBottom: 20 }}>
+              <h2 style={{ margin: '0 0 10px', fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>Updates</h2>
+              <div className="setting-row">
+                <span>Nexanasikh {updates.current}</span>
+                <button
+                  className="small-btn"
+                  style={{ marginLeft: 'auto' }}
+                  onClick={() => window.nexa.updates.act(updates.action)}
+                >
+                  {updates.button}
+                </button>
+              </div>
+              <div className="setting-note" role="status">
+                {updates.text || 'Downloads the newest version from GitHub and opens the installer.'}
+              </div>
+            </section>
+          )}
         </div>
         <div className="dialog-actions">
           <button className="small-btn" onClick={onClose}>Cancel</button>
