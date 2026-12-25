@@ -9,6 +9,7 @@ const {
   shell,
   clipboard,
   nativeTheme,
+  net,
 } = require('electron');
 const path = require('node:path');
 const fsp = require('node:fs/promises');
@@ -17,6 +18,8 @@ const os = require('node:os');
 
 const storage = require('./storage.cjs');
 const sync = require('./sync.cjs');
+const { createUpdater } = require('./updates.cjs');
+const { installerName } = require('./installers.cjs');
 const MarkdownIt = require('markdown-it');
 const { Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType, ListLevel } = require('docx');
 
@@ -294,7 +297,28 @@ async function findVaultFile(fileName) {
   throw new Error('Font not found');
 }
 
+// Check for Updates: the work is in updates.cjs; About and Settings both show its state.
+const updater = createUpdater({
+  appName: APP_NAME,
+  version: app.getVersion(),
+  repoUrl: 'https://github.com/atifrather001/nexanasikh',
+  platform: process.platform,
+  installerName: (version) => installerName(version, process.platform),
+  downloadsDir: () => app.getPath('downloads'),
+  fetch: (url, init) => net.fetch(url, init),
+  openPath: (file) => shell.openPath(file),
+  reveal: (file) => shell.showItemInFolder(file),
+  onState: (state) => broadcast('updates:state', state),
+});
+
 function registerIpc() {
+  ipcMain.handle('updates:get', () => updater.state());
+  ipcMain.on('updates:act', (_event, action) => {
+    if (action === 'run') void updater.run();
+    else if (action === 'cancel') updater.cancel();
+    else if (action === 'quit') app.quit();
+  });
+
   ipcMain.handle('app:info', () => ({
     name: APP_NAME,
     version: app.getVersion(),
@@ -614,6 +638,7 @@ function buildMenu() {
       label: APP_NAME,
       submenu: [
         cmd('About Nexanasikh', 'app.about'),
+        cmd('Check for Updates…', 'app.checkUpdates'),
         sep,
         cmd('Settings…', 'app.settings', 'Cmd+,'),
         sep,

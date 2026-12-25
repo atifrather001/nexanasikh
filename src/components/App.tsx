@@ -320,6 +320,12 @@ function Shell({
       case 'app.settings':
         setDialog('settings');
         return;
+      case 'app.checkUpdates':
+        setDialog('about'); // the progress is shown there
+        void window.nexa.updates.get().then((u) => {
+          if (u.status !== 'ready') window.nexa.updates.act('run');
+        });
+        return;
       case 'app.about':
       case 'app.help':
       case 'app.licenses':

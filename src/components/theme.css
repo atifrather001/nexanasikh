@@ -717,6 +717,20 @@
   letter-spacing: -0.02em;
 }
 .about-version { color: #8b949e; font-size: 13px; }
+.about-update { margin-top: 12px; }
+.about-update button {
+  padding: 7px 16px;
+  border-radius: 9px;
+  border: 1px solid #26303a;
+  background: #151d26;
+  color: #c7d0d9;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.about-update button:hover { border-color: #3b4a59; background: #1b2530; }
+.about-update p { min-height: 36px; margin: 8px 0 0; font-size: 12px; line-height: 18px; color: #c7d0d9; }
+.about-update p.error { color: #f2a29b; }
+.about-update + .about-tagline { margin-top: 4px; }
 .about-tagline { color: #d5b85a; margin: 14px 0 10px; font-size: 13px; font-weight: 500; }
 .about-desc { color: #c7d0d9; margin: 0 auto 16px; max-width: 440px; font-size: 12.5px; line-height: 1.6; }
 .about-buttons { display: flex; gap: 8px; margin: 16px 0 14px; }

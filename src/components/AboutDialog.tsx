@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Bug, ScrollText, Copy, X, ArrowLeft } from 'lucide-react';
+import { useUpdates } from './useUpdates';
 
 const REPO_URL = 'https://github.com/NexaSecureCloudAndAI/nexanasikh';
 
@@ -113,6 +114,7 @@ export default function AboutDialog({ onClose, initialView = 'about' }: AboutDia
   const [view, setView] = useState<'about' | 'licenses'>(initialView);
   const [info, setInfo] = useState<any>(null);
   const [copied, setCopied] = useState(false);
+  const update = useUpdates();
 
   useEffect(() => {
     let alive = true;
@@ -202,6 +204,12 @@ export default function AboutDialog({ onClose, initialView = 'about' }: AboutDia
         <img className="about-icon" src="./icon-256.png" alt="Nexanasikh icon" draggable={false} />
         <h1 className="about-name">Nexanasikh</h1>
         <div className="about-version">Version {version}</div>
+        {update && (
+          <div className="about-update">
+            <button onClick={() => window.nexa.updates.act(update.action)}>{update.button}</button>
+            <p role="status" className={update.status === 'error' ? 'error' : undefined}>{update.text}</p>
+          </div>
+        )}
         <div className="about-tagline">An App by NexaSecure Cloud and AI</div>
         <p className="about-desc">
           A private, local-first Markdown writing studio for Windows and macOS. Write in Urdu,
