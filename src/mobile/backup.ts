@@ -34,3 +34,23 @@ export function readBackup(text: string, current: Note[]): Note[] {
   }
   return [...found.values()];
 }
+
+/** Which version of each note the last backup file holds: note id -> `updated`. */
+export type BackupRecord = Record<string, string>;
+
+export function recordBackup(notes: Note[], record: BackupRecord = {}): BackupRecord {
+  return { ...record, ...Object.fromEntries(notes.map((note) => [note.id, note.updated])) };
+}
+
+/**
+ * Notes that are new or changed since the last backup. Compared one by one, not
+ * by time, because notes from another app keep their old dates.
+ */
+export function notesToBackUp(notes: Note[], record: BackupRecord): Note[] {
+  return notes.filter((note) => {
+    if (record[note.id] === note.updated) return false;
+    // Written and thrown away between two backups, or still empty.
+    if (!record[note.id] && (note.deleted || !(note.content.trim() || (note.title && note.title !== 'Untitled')))) return false;
+    return true;
+  });
+}

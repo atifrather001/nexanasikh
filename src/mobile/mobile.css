@@ -99,4 +99,7 @@ button.phone-setting { padding: 8px 0; }
   border-bottom: 1px solid var(--border); box-shadow: var(--shadow-soft);
 }
 
+.phone-backup { display: flex; align-items: center; gap: 4px; margin: 0 16px 10px; padding: 4px 4px 4px 12px; border-radius: 11px; background: var(--accent-soft-2); font-size: 14px; line-height: 1.35; }
+.phone-backup span { flex: 1; }
+.phone-backup .phone-text { white-space: nowrap; }
 .phone-update { display: flex; align-items: center; justify-content: space-between; padding: 4px 16px; font-size: 15px; background: var(--accent-soft-2); }

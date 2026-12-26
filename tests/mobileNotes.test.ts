@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
 import type { Note } from '../src/types';
-import { makeBackup, readBackup } from '../src/mobile/backup';
+import { makeBackup, notesToBackUp, readBackup, recordBackup } from '../src/mobile/backup';
 import { readTextFiles } from '../src/mobile/importFiles';
 import { makeReadableCopy } from '../src/mobile/readable';
 import { DEFAULT_SETTINGS } from '../src/lib/settings';
@@ -141,5 +141,19 @@ describe('notes from other apps', () => {
     expect(unreadable).toEqual(['photo.md']);
     expect(skipped).toEqual([]);
     expect(await readTextFiles([file('راشن.md', '# چینی\nدو کلو')], notes)).toMatchObject({ notes: [], skipped: ['راشن.md'] });
+  });
+});
+
+describe('backup reminder', () => {
+  it('counts notes that are new, changed or moved to the trash since the last backup', () => {
+    const old = note({ id: 'old' });
+    const record = recordBackup([old, note({ id: 'gone' })]);
+    const waiting = (notes: Parameters<typeof makeBackup>[0]) => notesToBackUp(notes, record).map((n) => n.id);
+    expect(waiting([old])).toEqual([]);
+    expect(waiting([{ ...old, updated: '2027-01-01T00:00:00.000Z' }])).toEqual(['old']);
+    // A note from another app keeps its old date.
+    expect(waiting([old, note({ id: 'import', updated: '2020-01-01T00:00:00.000Z' })])).toEqual(['import']);
+    expect(waiting([note({ id: 'gone', deleted: true, updated: '2027-01-01T00:00:00.000Z' })])).toEqual(['gone']);
+    expect(waiting([note({ id: 'blank', title: 'Untitled', content: ' ' }), note({ id: 'never', deleted: true })])).toEqual([]);
   });
 });

@@ -117,6 +117,24 @@ function followKeyboard(): void {
   update();
 }
 
+/** Small facts about this device that aren't notes or settings. */
+export const deviceStore = {
+  get<T>(key: string, fallback: T): T {
+    try {
+      return JSON.parse(localStorage.getItem(`nexanasikh.${key}`) ?? 'null') ?? fallback;
+    } catch {
+      return fallback;
+    }
+  },
+  set(key: string, value: unknown): void {
+    try {
+      localStorage.setItem(`nexanasikh.${key}`, JSON.stringify(value));
+    } catch {
+      // Without it the backup reminder only shows more often.
+    }
+  },
+};
+
 let updated = false;
 /** Calls back once a newer version of the web app is stored and ready to open. */
 export function onUpdateReady(callback: () => void): () => void {

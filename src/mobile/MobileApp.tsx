@@ -29,10 +29,10 @@ import { getPreviewFontFiles } from '../lib/previewThemes';
 import { applyTheme, resolveColorMode, THEMES } from '../lib/themes';
 import { loadUrduEngine, normalizeKey, TRANSLIT_TARGETS } from '../lib/transliterate';
 import { HIGHLIGHT_COLORS, withoutHighlightTags } from '../lib/highlight';
-import { makeBackup, readBackup } from './backup';
+import { makeBackup, notesToBackUp, readBackup, recordBackup, type BackupRecord } from './backup';
 import { readTextFiles } from './importFiles';
 import { makeReadableCopy } from './readable';
-import { isNative, library, onUpdateReady, readFonts, readLanguageFiles, saveFile, settingsStore, shouldInstall } from './device';
+import { deviceStore, isEmbedded, isNative, library, onUpdateReady, readFonts, readLanguageFiles, saveFile, settingsStore, shouldInstall } from './device';
 import { newId } from './noteFile';
 
 const WELCOME = [
@@ -224,12 +224,58 @@ function Shell() {
     void save(next);
   };
 
+  // ---------- backup ----------
+  const [backedUp, setBackedUp] = useState(() => deviceStore.get<BackupRecord>('backup', {}));
+  // "Later" hides the reminder for the rest of the day.
+  const [skippedOn, setSkippedOn] = useState(() => deviceStore.get('backupSkipped', ''));
+  const [today, setToday] = useState(() => new Date().toLocaleDateString('en-CA'));
+  useEffect(() => {
+    // The app can stay open for days, so look at the date when it comes back.
+    const onShow = () => setToday(new Date().toLocaleDateString('en-CA'));
+    document.addEventListener('visibilitychange', onShow);
+    return () => document.removeEventListener('visibilitychange', onShow);
+  }, []);
+  const waiting = isNative || isEmbedded || store.loading || skippedOn === today
+    ? 0
+    : notesToBackUp(store.notes, backedUp).filter((note) => note.content !== WELCOME).length;
+
+  const markBackedUp = (notes: Note[]) => {
+    setBackedUp((record) => {
+      const next = recordBackup(notes, record);
+      deviceStore.set('backup', next);
+      return next;
+    });
+  };
+
+  /** Throws when the person closes the share sheet, so that doesn't count as a backup. */
+  const backUp = async () => {
+    const { notes } = store;
+    await saveFile(`Nexanasikh backup ${today}.json`, makeBackup(notes));
+    markBackedUp(notes);
+    // Clears an earlier failed backup, but not a note that is still waiting to be stored.
+    if (unsaved.current.size === 0) store.setError(null);
+  };
+
+  const backUpNow = async () => {
+    try {
+      await backUp();
+    } catch (error) {
+      if ((error as Error)?.name !== 'AbortError') store.setError(`The backup was not saved. ${error instanceof Error ? error.message : error}`);
+    }
+  };
+
+  const skipBackup = () => {
+    deviceStore.set('backupSkipped', today);
+    setSkippedOn(today);
+  };
+
   const restore = async (file: File): Promise<string> => {
     const notes = readBackup(await file.text(), storeRef.current.notes);
     for (const note of notes) {
       await library.save(note);
       storeRef.current.upsertNote(note);
     }
+    markBackedUp(notes);
     if (notes.length === 0) return 'Everything in this backup is already here.';
     return `Restored ${notes.length} ${notes.length === 1 ? 'note' : 'notes'}.`;
   };
@@ -313,6 +359,9 @@ function Shell() {
           onOpen={open}
           onCreate={create}
           onSetDeleted={setDeleted}
+          waiting={waiting}
+          onBackup={() => void backUpNow()}
+          onSkipBackup={skipBackup}
           onSettings={() => setSettingsOpen(true)}
         />
       )}
@@ -320,7 +369,7 @@ function Shell() {
         <SettingsSheet
           settings={settings}
           onChange={(patch) => void store.setSettings(patch)}
-          onBackup={() => saveFile(`Nexanasikh backup ${new Date().toLocaleDateString('en-CA')}.json`, makeBackup(store.notes))}
+          onBackup={backUp}
           onReadable={async () => {
             const page = makeReadableCopy(store.notes, settings, await readFonts(getPreviewFontFiles(settings.previewTheme)));
             await saveFile(`Nexanasikh notes ${new Date().toLocaleDateString('en-CA')}.html`, page, 'text/html');
@@ -334,9 +383,13 @@ function Shell() {
   );
 }
 
-function NoteList({ notes, loading, onOpen, onCreate, onSetDeleted, onSettings }: {
+function NoteList({ notes, loading, waiting, onOpen, onCreate, onSetDeleted, onBackup, onSkipBackup, onSettings }: {
   notes: Note[];
   loading: boolean;
+  /** Notes that aren't in the last backup. */
+  waiting: number;
+  onBackup: () => void;
+  onSkipBackup: () => void;
   onOpen: (note: Note) => void;
   onCreate: () => void;
   onSetDeleted: (note: Note, deleted: boolean) => void;
@@ -365,6 +418,13 @@ function NoteList({ notes, loading, onOpen, onCreate, onSetDeleted, onSettings }
         <p className="phone-install">
           Before you write, open Safari's menu, tap <b>Share</b>, then <b>Add to Home Screen</b>. Safari can clear notes kept in a web page.
         </p>
+      )}
+      {waiting > 0 && (
+        <div className="phone-backup" role="status">
+          <span>{waiting === 1 ? "1 note isn't" : `${waiting} notes aren't`} in your last backup.</span>
+          <button className="phone-text" onClick={onSkipBackup}>Later</button>
+          <button className="phone-text" onClick={onBackup}>Back up</button>
+        </div>
       )}
       <label className="phone-search">
         <Search size={17} />
