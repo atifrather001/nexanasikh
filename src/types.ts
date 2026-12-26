@@ -70,6 +70,7 @@ export interface Settings {
   ligatures: boolean;
   kerning: boolean;
   highlightDiacritics: boolean;
+  liveFormatting: boolean;
   responsiveTextSizing: boolean;
   showStats: boolean;
   showLineCount: boolean;
@@ -165,6 +166,9 @@ export interface NexaApi {
     read: (fileName: string) => Promise<{ fileName: string; base64: string }>;
     importCustom: () => Promise<{ fileName: string; originalName: string; base64: string } | null>;
     loadCustom: (fileName: string) => Promise<{ fileName: string; base64: string }>;
+  };
+  language: {
+    read: () => Promise<Record<string, string>>;
   };
   clipboard: {
     write: (payload: { text: string; html?: string }) => Promise<boolean>;

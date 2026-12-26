@@ -15,13 +15,13 @@ const path = require('node:path');
 const fsp = require('node:fs/promises');
 const fs = require('node:fs');
 const os = require('node:os');
+const zlib = require('node:zlib');
 
 const storage = require('./storage.cjs');
 const sync = require('./sync.cjs');
 const { createUpdater } = require('./updates.cjs');
 const { installerName } = require('./installers.cjs');
-const MarkdownIt = require('markdown-it');
-const { Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType, ListLevel } = require('docx');
+const { markdownToDocx } = require('./docx.cjs');
 
 const APP_NAME = 'Nexanasikh';
 const IS_MAC = process.platform === 'darwin';
@@ -61,6 +61,9 @@ function initPaths() {
     fontsDir: IS_DEV
       ? path.join(__dirname, '..', 'public', 'fonts')
       : path.join(app.getAppPath(), 'dist', 'fonts'),
+    languageDir: IS_DEV
+      ? path.join(__dirname, '..', 'public', 'language')
+      : path.join(app.getAppPath(), 'dist', 'language'),
     preload: path.join(__dirname, 'preload.cjs'),
   };
 }
@@ -528,67 +531,10 @@ function registerIpc() {
     let target = result.filePath;
     if (!path.extname(target)) target = `${target}.docx`;
 
-    const md = new MarkdownIt({ html: false, linkify: true, typographer: true });
-    const direction = (payload.direction || 'ltr') === 'rtl' ? 'rtl' : 'ltr';
-    const align = direction === 'rtl' ? AlignmentType.RIGHT : AlignmentType.LEFT;
-    const tokens = md.parse(payload.content || '', {});
-    const children = [];
-    let i = 0;
-    while (i < tokens.length) {
-      const t = tokens[i];
-      if (t.type === 'heading_open') {
-        const level = Math.min(Math.max(parseInt(t.tag.slice(1), 10) || 1, 1), 6);
-        i += 1;
-        const inline = tokens[i] || {};
-        children.push(
-          new Paragraph({
-            text: inline.content || '',
-            heading: HeadingLevel[`HEADING_${level}`],
-            alignment: align,
-          }),
-        );
-      } else if (t.type === 'paragraph_open' || t.type === 'blockquote_open') {
-        i += 1;
-        const inline = tokens[i] || {};
-        const runs = [];
-        const rest = inline.content || '';
-        const re = /(\*\*.+?\*\*|\*[^*]+?\*|`[^`]+`)/g;
-        let last = 0;
-        let m;
-        while ((m = re.exec(rest))) {
-          if (m.index > last) runs.push(new TextRun({ text: rest.slice(last, m.index) }));
-          const tok = m[0];
-          if (tok.startsWith('**') && tok.endsWith('**')) runs.push(new TextRun({ text: tok.slice(2, -2), bold: true }));
-          else if (tok.startsWith('*') && tok.endsWith('*')) runs.push(new TextRun({ text: tok.slice(1, -1), italics: true }));
-          else runs.push(new TextRun({ text: tok }));
-          last = m.index + tok.length;
-        }
-        if (last < rest.length) runs.push(new TextRun({ text: rest.slice(last) }));
-        if (runs.length === 0) runs.push(new TextRun({ text: '' }));
-        children.push(new Paragraph({ children: runs, alignment: align, indent: t.type === 'blockquote_open' ? 720 : undefined }));
-      } else if (t.type === 'hr') {
-        children.push(new Paragraph({
-          children: [new TextRun({ text: '—' })],
-          alignment: align,
-          border: { bottom: { size: 6, space: 1, color: 'auto', style: 'single' } },
-        }));
-      } else if (t.type === 'fence' || t.type === 'code_block') {
-        children.push(new Paragraph({ children: [new TextRun({ text: t.content })], alignment: align, indent: 720 }));
-      } else if (t.type === 'hardbreak' || t.type === 'softbreak') {
-        children.push(new Paragraph({ children: [], alignment: align }));
-      }
-      i += 1;
-    }
-    if (children.length === 0) children.push(new Paragraph({ children: [], alignment: align }));
-
-    const doc = new Document({
-      creator: 'Nexanasikh',
+    const buf = await markdownToDocx(payload.content, {
       title: payload.title || 'Untitled',
-      description: 'Exported from Nexanasikh',
-      sections: [{ children }],
+      direction: payload.direction === 'rtl' ? 'rtl' : 'ltr',
     });
-    const blob = await Packer.toBlob(doc);
-    const buf = Buffer.from(await blob.arrayBuffer());
     await fsp.writeFile(target, buf);
     return target;
   });
@@ -611,6 +557,18 @@ function registerIpc() {
     const file = await findVaultFile(fileName);
     const data = await fsp.readFile(file);
     return { fileName: path.basename(file), base64: data.toString('base64') };
+  });
+
+  // Word lists and statistics for Roman Urdu typing, unpacked.
+  ipcMain.handle('language:read', async () => {
+    const names = (await fsp.readdir(paths.languageDir)).filter((name) => /\.(gz|txt)$/.test(name));
+    const files = await Promise.all(names.map(async (name) => {
+      const data = await fsp.readFile(path.join(paths.languageDir, name));
+      return name.endsWith('.gz')
+        ? [name.slice(0, -3), zlib.gunzipSync(data).toString('utf8')]
+        : [name, data.toString('utf8')];
+    }));
+    return Object.fromEntries(files);
   });
 
   ipcMain.handle('fonts:import-custom', async () => {
@@ -763,6 +721,11 @@ function buildMenu() {
       submenu: [
         cmd('Bold', 'format.bold', 'Cmd+B'),
         cmd('Italic', 'format.italic', 'Cmd+I'),
+        cmd('Underline', 'format.underline', 'Cmd+U'),
+        cmd('Strikethrough', 'format.strikethrough', 'Shift+Cmd+X'),
+        cmd('Highlight', 'format.highlight', 'Shift+Cmd+H'),
+        cmd('Clear Formatting', 'format.clear'),
+        sep,
         cmd('Inline Code', 'format.inlineCode', 'Cmd+`'),
         cmd('Code Block', 'format.codeBlock', 'Shift+Cmd+`'),
         cmd('Link', 'format.link', 'Cmd+K'),
@@ -778,6 +741,8 @@ function buildMenu() {
         cmd('Blockquote', 'format.blockquote', 'Shift+Cmd+.'),
         cmd('Unordered List', 'format.bulletList', 'Shift+Cmd+8'),
         cmd('Ordered List', 'format.numberedList', 'Shift+Cmd+7'),
+        cmd('Checklist', 'format.taskList', 'Shift+Cmd+9'),
+        cmd('Table', 'format.table'),
         cmd('Horizontal Rule', 'format.hr', 'Alt+Cmd+H'),
         sep,
         {
@@ -788,6 +753,7 @@ function buildMenu() {
             cmd('Right to Left', 'format.direction.rtl'),
           ],
         },
+        cmd('Show Formatting in the Editor', 'view.toggleLiveFormatting'),
         cmd('Highlight Diacritics', 'format.toggleDiacritics'),
       ],
     },

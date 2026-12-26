@@ -1,5 +1,6 @@
 import { romanToUrdu, romanize } from 'urdu-text-utils';
 import type { TranslitTarget } from '../types';
+import { UrduEngine, isContextSensitive, type LanguageFiles } from './urduEngine';
 import { URDU_FREQ_LEXICON, URDU_RARE_LEXICON } from './urduLexicon';
 import {
   ARABIC_PHRASES,
@@ -279,6 +280,53 @@ export function transliterateWord(
   return out.slice(0, maxCandidates);
 }
 
+let urduEngine: UrduEngine | null = null;
+
+/** Until this finishes, Urdu uses the word lists in transliterateWord. */
+export async function loadUrduEngine(files: LanguageFiles): Promise<void> {
+  urduEngine = await UrduEngine.load(files);
+}
+
+export interface WordReading {
+  candidates: string[];
+  /** Good enough for Space to insert the first candidate. */
+  commit: boolean;
+}
+
+/** Candidates for a word being typed, given the text around it. */
+export function readWord(
+  word: string,
+  target: TranslitTarget,
+  learned: Record<string, string> = {},
+  before = '',
+  after = '',
+): WordReading {
+  const listed = transliterateWord(word, target, learned, 8);
+  if (target !== 'urdu' || !urduEngine) return { candidates: listed, commit: listed.length > 0 };
+  // Emphasis marks don't separate a word from its neighbours.
+  const plain = (text: string) => text.replace(/[*_~=]+/g, '');
+  const result = urduEngine.lookupInContext(word, learned, plain(before), plain(after));
+  return {
+    candidates: Array.from(new Set([...result.choices, ...listed])).slice(0, 8),
+    commit: urduEngine.commits(word, result),
+  };
+}
+
+/** Phrases such as "assalam o alaikum" also change the text before the word. */
+export function readPhrase(
+  word: string,
+  target: TranslitTarget,
+  learned: Record<string, string>,
+  before: string,
+): { length: number; value: string } | null {
+  return target === 'urdu' && urduEngine ? urduEngine.phrase(word, before, learned) : null;
+}
+
+/** One choice for a word like "sher" (lion or verse) shouldn't become a rule. */
+export function shouldLearn(word: string, target: TranslitTarget): boolean {
+  return target !== 'urdu' || !urduEngine || !isContextSensitive(word);
+}
+
 export function bestTransliteration(
   word: string,
   target: TranslitTarget,
@@ -288,15 +336,28 @@ export function bestTransliteration(
   return candidates[0] || null;
 }
 
+/** Code, link addresses, web and email addresses, and HTML tags. */
+const KEEP_RE = /(```[\s\S]*?(?:```|$)|`[^`\n]+`|(?<=\])\([^)\n]*\)|<\/?[A-Za-z][^>\n]*>|\b[a-z]+:\/\/\S+|\bwww\.\S+|\S+@\S+)/i;
+
 /**
  * Convert every Romanized word (and known phrases) in a block of text.
- * Non-Latin text, punctuation, whitespace and numbers are preserved.
+ * Non-Latin text, punctuation, whitespace, numbers, code and links are kept.
  */
 export function transliterateText(
   text: string,
   target: TranslitTarget,
   learned: Record<string, string> = {},
 ): string {
+  return text
+    .split(KEEP_RE)
+    .map((part, i) => {
+      if (i % 2) return part;
+      return target === 'urdu' && urduEngine ? urduEngine.convert(part, learned) : convertWords(part, target, learned);
+    })
+    .join('');
+}
+
+function convertWords(text: string, target: TranslitTarget, learned: Record<string, string>): string {
   const phrases = COMPILED_PHRASES[target];
   let out = '';
   let i = 0;

@@ -13,9 +13,8 @@ import {
   type DecorationSet,
   type ViewUpdate,
 } from '@codemirror/view';
-import { RangeSetBuilder, Prec } from '@codemirror/state';
+import { EditorState, RangeSetBuilder, Prec, type TransactionSpec } from '@codemirror/state';
 import { basicSetup } from 'codemirror';
-import { markdown } from '@codemirror/lang-markdown';
 import { highlightSelectionMatches, openSearchPanel } from '@codemirror/search';
 import { syntaxHighlighting, HighlightStyle } from '@codemirror/language';
 import { undo, redo } from '@codemirror/commands';
@@ -25,8 +24,22 @@ import { fontStack } from '../lib/fonts';
 import { BIDI_MARKS, resolveDirection } from '../lib/direction';
 import { toUnicodeNames } from '../lib/transforms';
 import {
+  clearFormatting,
+  insertCodeBlock,
+  insertLink,
+  insertRule,
+  insertTable,
+  toggleHeading,
+  toggleInline,
+  toggleList,
+} from '../lib/mdFormat';
+import { insertNewlineContinueMarkupCommand } from '@codemirror/lang-markdown';
+import { isLiteral, liveMarkdown, markdownLanguageSupport, setLiveFormatting } from '../lib/liveMarkdown';
+import {
+  readPhrase,
+  readWord,
+  shouldLearn,
   transliterateText,
-  transliterateWord,
   toLatin,
   stripDiacritics,
   toHtmlEntities,
@@ -58,6 +71,8 @@ interface Suggestion {
   start: number;
   end: number;
   candidates: string[];
+  /** Space inserts the first candidate; otherwise only Tab or a click does. */
+  commit: boolean;
   index: number;
   left: number;
   top: number;
@@ -71,7 +86,7 @@ const highlightStyle = HighlightStyle.define([
   { tag: [t.link, t.url], color: 'var(--syntax-link)', textDecoration: 'underline' },
   { tag: t.monospace, color: 'var(--syntax-code)' },
   { tag: t.quote, color: 'var(--syntax-quote)' },
-  { tag: [t.list, t.contentSeparator], color: 'var(--syntax-list)' },
+  { tag: t.contentSeparator, color: 'var(--syntax-list)' },
   { tag: t.strikethrough, textDecoration: 'line-through' },
   { tag: t.meta, color: 'var(--text-faint)' },
 ]);
@@ -118,19 +133,47 @@ interface WordContext {
   word: string;
   from: number;
   to: number;
+  /** The rest of the line on each side. */
+  before: string;
+  after: string;
 }
 
-function getWordAtCursor(view: EditorView): WordContext | null {
+const continueMarkup = insertNewlineContinueMarkupCommand({ nonTightLists: false });
+
+/** Enter inside a list or quote. On an empty item it ends the list. */
+function continueList(view: EditorView): boolean {
+  const before = view.state.doc.lineAt(view.state.selection.main.head);
+  if (!continueMarkup(view)) return false;
+  const { doc, selection } = view.state;
+  const line = doc.lineAt(selection.main.head);
+  // Markdown needs a blank line here, or the next words join the last item.
+  if (before.text.trim() && !line.text.trim() && line.number > 1 && line.number === before.number && doc.line(line.number - 1).text.trim()) {
+    view.dispatch({ changes: { from: line.from, to: line.to, insert: '\n' }, selection: { anchor: line.from + 1 }, scrollIntoView: true });
+  }
+  return true;
+}
+
+const WORD = "[A-Za-z](?:['’]?[A-Za-z0-9])*";
+const WORD_AT_END = new RegExp(`(${WORD})$`);
+/** A word just closed by punctuation, **, or </u>. */
+const WORD_THEN_MARKS = new RegExp(`(${WORD})((?:</[a-z]+>|[*_~=\"'”’)\\]}.,!?;:،۔؟…])*)$`);
+
+/** The Roman word at the cursor, unless it's part of a link, address or code. */
+function getWordAtCursor(view: EditorView, pastMarks = false): WordContext | null {
   const sel = view.state.selection.main;
   if (!sel.empty) return null;
-  const pos = sel.head;
-  const line = view.state.doc.lineAt(pos);
-  const before = line.text.slice(0, pos - line.from);
-  const match = /([A-Za-z][A-Za-z'0-9]*)$/.exec(before);
+  const line = view.state.doc.lineAt(sel.head);
+  const text = line.text.slice(0, sel.head - line.from);
+  const match = (pastMarks ? WORD_THEN_MARKS : WORD_AT_END).exec(text);
   if (!match) return null;
   const word = match[1];
-  if (word.length < 2) return null;
-  return { word, from: pos - word.length, to: pos };
+  const before = text.slice(0, match.index);
+  const token = /\S*$/.exec(before)![0];
+  if (/:\/\/|@|^www\./i.test(token) || /[\p{L}\p{N}][.:]$|[/\\<]$|\p{N}$/u.test(before)) return null;
+  const from = line.from + match.index;
+  const to = from + word.length;
+  if (isLiteral(view.state, to)) return null;
+  return { word, from, to, before, after: line.text.slice(to - line.from) };
 }
 
 const Editor = forwardRef<EditorApi, EditorProps>(
@@ -144,6 +187,10 @@ const Editor = forwardRef<EditorApi, EditorProps>(
     const noteRef = useRef(note);
     noteRef.current = note;
     const ignoreRef = useRef(false);
+    const createStateRef = useRef<((doc: string) => EditorState) | null>(null);
+    const shownNoteRef = useRef<string | undefined>(undefined);
+    /** The last word Space converted, so Backspace can bring it back. */
+    const convertedRef = useRef<{ from: number; to: number; typed: string; text: string; word: string } | null>(null);
     const dismissedWordRef = useRef<string | null>(null);
     const suggestionRef = useRef<Suggestion | null>(null);
     const [suggestion, setSuggestionState] = useState<Suggestion | null>(null);
@@ -175,7 +222,7 @@ const Editor = forwardRef<EditorApi, EditorProps>(
         return;
       }
       const ctx = getWordAtCursor(view);
-      if (!ctx) {
+      if (!ctx || ctx.word.length < 2) {
         if (suggestionRef.current) updateSuggestion(null);
         return;
       }
@@ -185,7 +232,7 @@ const Editor = forwardRef<EditorApi, EditorProps>(
       }
       const target = (tr.target || 'urdu') as TranslitTarget;
       const learned = (s.learnedTransliterations && s.learnedTransliterations[target]) || {};
-      const candidates = transliterateWord(ctx.word, target, learned, 8);
+      const { candidates, commit } = readWord(ctx.word, target, learned, ctx.before, ctx.after);
       if (candidates.length === 0) {
         if (suggestionRef.current) updateSuggestion(null);
         return;
@@ -208,6 +255,7 @@ const Editor = forwardRef<EditorApi, EditorProps>(
         start: ctx.from,
         end: ctx.to,
         candidates,
+        commit,
         index: 0,
         left: coords?.left ?? 100,
         top: (coords?.bottom ?? 100) + 6,
@@ -232,10 +280,54 @@ const Editor = forwardRef<EditorApi, EditorProps>(
       if (!sug) return;
       const idx = typeof index === 'number' ? index : sug.index;
       const candidate = sug.candidates[idx] ?? sug.candidates[0];
-      if (candidate !== sug.candidates[0]) {
+      if (candidate !== sug.candidates[0] && shouldLearn(sug.word, sug.target)) {
         learnCbRef.current?.(sug.target, sug.word, candidate);
       }
       applyCandidate(view, sug, candidate);
+    };
+
+    /** Convert the word just typed, as Space and Enter do. True if it changed. */
+    const commitWord = (view: EditorView, separator: string): boolean => {
+      const s = settingsRef.current;
+      if (!s.transliteration.enabled || !s.transliteration.autoCommit) return false;
+      const ctx = getWordAtCursor(view, true);
+      if (!ctx) return false;
+      if (dismissedWordRef.current === ctx.word) {
+        dismissedWordRef.current = null;
+        return false;
+      }
+      const target = (s.transliteration.target || 'urdu') as TranslitTarget;
+      const learned = (s.learnedTransliterations && s.learnedTransliterations[target]) || {};
+      const sug = suggestionRef.current;
+      const chosen = sug && sug.word === ctx.word && sug.start === ctx.from && sug.index > 0 ? sug.candidates[sug.index] : null;
+      let from = ctx.from;
+      let value = chosen;
+      if (chosen) {
+        if (shouldLearn(ctx.word, target)) learnCbRef.current?.(target, ctx.word, chosen);
+      } else {
+        const phrase = readPhrase(ctx.word, target, learned, ctx.before);
+        const reading = readWord(ctx.word, target, learned, ctx.before, ctx.after);
+        if (phrase) {
+          from -= phrase.length;
+          value = phrase.value;
+        } else if (ctx.before.endsWith('-') || (ctx.word.length < 2 && target !== 'urdu')) return false;
+        else if (reading.commit) value = reading.candidates[0];
+      }
+      if (!value) return false;
+      const head = view.state.selection.main.head;
+      const marks = view.state.sliceDoc(ctx.to, head);
+      const text = value + marks + separator;
+      convertedRef.current = {
+        from, to: from + text.length, typed: view.state.sliceDoc(from, head), text, word: ctx.word,
+      };
+      view.dispatch({
+        changes: { from, to: head, insert: text },
+        selection: { anchor: from + text.length },
+        userEvent: 'input.type',
+        scrollIntoView: true,
+      });
+      updateSuggestion(null);
+      return true;
     };
 
     const transliterateSelection = () => {
@@ -268,34 +360,9 @@ const Editor = forwardRef<EditorApi, EditorProps>(
       if (!view) return;
       const state = view.state;
       const sel = state.selection.main;
-      const selected = state.sliceDoc(sel.from, sel.to);
 
-      const wrapToggle = (marker: string) => {
-        if (selected.startsWith(marker) && selected.endsWith(marker) && selected.length >= marker.length * 2) {
-          const inner = selected.slice(marker.length, selected.length - marker.length);
-          view.dispatch({
-            changes: { from: sel.from, to: sel.to, insert: inner },
-            selection: { anchor: sel.from, head: sel.from + inner.length },
-          });
-        } else {
-          const insertText = `${marker}${selected}${marker}`;
-          view.dispatch({
-            changes: { from: sel.from, to: sel.to, insert: insertText },
-            selection: { anchor: sel.from + marker.length, head: sel.from + marker.length + selected.length },
-          });
-        }
-        view.focus();
-      };
-
-      const prefixLine = (prefix: string, togglePrefix?: RegExp) => {
-        const line = state.doc.lineAt(sel.from);
-        const existing = togglePrefix ? togglePrefix.exec(line.text) : null;
-        const text = existing ? line.text.slice(existing[0].length) : line.text;
-        const insertText = existing ? text : prefix + text;
-        view.dispatch({
-          changes: { from: line.from, to: line.to, insert: insertText },
-          selection: { anchor: line.from + insertText.length },
-        });
+      const apply = (spec: TransactionSpec) => {
+        view.dispatch({ ...spec, userEvent: 'input', scrollIntoView: true });
         view.focus();
       };
 
@@ -314,15 +381,7 @@ const Editor = forwardRef<EditorApi, EditorProps>(
 
       const headingMatch = /^format\.heading([1-6])$/.exec(action);
       if (headingMatch) {
-        const level = Number(headingMatch[1]);
-        const line = state.doc.lineAt(sel.from);
-        const stripped = line.text.replace(/^#{1,6}\s+/, '');
-        const insertText = `${'#'.repeat(level)} ${stripped}`;
-        view.dispatch({
-          changes: { from: line.from, to: line.to, insert: insertText },
-          selection: { anchor: line.from + insertText.length },
-        });
-        view.focus();
+        apply(toggleHeading(state, Number(headingMatch[1])));
         return;
       }
 
@@ -338,68 +397,40 @@ const Editor = forwardRef<EditorApi, EditorProps>(
 
       switch (action) {
         case 'format.bold':
-          wrapToggle('**');
-          return;
+          return apply(toggleInline(state, '**'));
         case 'format.italic':
-          wrapToggle('*');
-          return;
+          return apply(toggleInline(state, '*'));
+        case 'format.underline':
+          return apply(toggleInline(state, '<u>', '</u>'));
+        case 'format.strikethrough':
+          return apply(toggleInline(state, '~~'));
+        case 'format.highlight':
+          return apply(toggleInline(state, '=='));
         case 'format.inlineCode':
-          wrapToggle('`');
-          return;
-        case 'format.codeBlock': {
-          const body = selected || '';
-          const insertText = `\`\`\`\n${body}\n\`\`\``;
-          view.dispatch({
-            changes: { from: sel.from, to: sel.to, insert: insertText },
-            selection: { anchor: sel.from + 4, head: sel.from + 4 + body.length },
-          });
-          view.focus();
-          return;
-        }
+          return apply(toggleInline(state, '`'));
+        case 'format.clear':
+          return apply(clearFormatting(state));
+        case 'format.codeBlock':
+        case 'insert.codeBlock':
+          return apply(insertCodeBlock(state));
         case 'format.link':
-        case 'insert.link': {
-          const label = selected || 'text';
-          const insertText = `[${label}](url)`;
-          view.dispatch({
-            changes: { from: sel.from, to: sel.to, insert: insertText },
-            selection: {
-              anchor: sel.from + label.length + 3,
-              head: sel.from + label.length + 6,
-            },
-          });
-          view.focus();
-          return;
-        }
+        case 'insert.link':
+          return apply(insertLink(state, false));
         case 'format.image':
-        case 'insert.image': {
-          const alt = selected || 'alt text';
-          const insertText = `![${alt}](url)`;
-          view.dispatch({
-            changes: { from: sel.from, to: sel.to, insert: insertText },
-            selection: {
-              anchor: sel.from + alt.length + 4,
-              head: sel.from + alt.length + 7,
-            },
-          });
-          view.focus();
-          return;
-        }
+        case 'insert.image':
+          return apply(insertLink(state, true));
         case 'format.blockquote':
-          prefixLine('> ', /^>\s/);
-          return;
+          return apply(toggleList(state, 'quote'));
         case 'format.bulletList':
-          prefixLine('- ', /^[-*+]\s/);
-          return;
+          return apply(toggleList(state, 'bullet'));
         case 'format.numberedList':
-          prefixLine('1. ', /^\d+\.\s/);
-          return;
+          return apply(toggleList(state, 'number'));
+        case 'format.taskList':
+          return apply(toggleList(state, 'task'));
+        case 'format.table':
+          return apply(insertTable(state, containerRef.current?.dir === 'rtl' ? 'کالم' : 'Column'));
         case 'format.hr':
-          view.dispatch({
-            changes: { from: sel.from, to: sel.to, insert: '\n\n---\n\n' },
-            selection: { anchor: sel.from + 9 },
-          });
-          view.focus();
-          return;
+          return apply(insertRule(state));
         case 'insert.lineBreak':
           view.dispatch({
             changes: { from: sel.from, to: sel.to, insert: '  \n' },
@@ -483,33 +514,29 @@ const Editor = forwardRef<EditorApi, EditorProps>(
         keymap.of([
           {
             key: 'Space',
+            run: (view) => commitWord(view, ' '),
+          },
+          {
+            // Straight after a conversion, bring back what was typed.
+            key: 'Backspace',
             run: (view) => {
-              const s = settingsRef.current;
-              if (!s.transliteration.enabled || !s.transliteration.autoCommit) return false;
-              const ctx = getWordAtCursor(view);
-              if (!ctx) return false;
-              if (dismissedWordRef.current === ctx.word) return false;
-              const target = (s.transliteration.target || 'urdu') as TranslitTarget;
-              const learned =
-                (s.learnedTransliterations && s.learnedTransliterations[target]) || {};
-              const candidates = transliterateWord(ctx.word, target, learned, 8);
-              if (!candidates.length) return false;
-              const sug = suggestionRef.current;
-              const candidate =
-                sug && sug.word === ctx.word
-                  ? sug.candidates[sug.index] ?? candidates[0]
-                  : candidates[0];
-              if (candidate !== candidates[0]) {
-                learnCbRef.current?.(target, ctx.word, candidate);
-              }
+              const last = convertedRef.current;
+              const sel = view.state.selection.main;
+              if (!last || !sel.empty || sel.head !== last.to || view.state.sliceDoc(last.from, last.to) !== last.text) return false;
+              convertedRef.current = null;
+              dismissedWordRef.current = last.word;
               view.dispatch({
-                changes: { from: ctx.from, to: ctx.to, insert: `${candidate} ` },
-                selection: { anchor: ctx.from + candidate.length + 1 },
+                changes: { from: last.from, to: last.to, insert: last.typed },
+                selection: { anchor: last.from + last.typed.length },
+                userEvent: 'input.type',
               });
-              updateSuggestion(null);
               return true;
             },
           },
+          // These would change the selection before the app's own shortcut
+          // (italic, underline) sees it.
+          { key: 'Mod-i', run: () => true },
+          { key: 'Mod-u', run: () => true },
           {
             key: 'Tab',
             run: (view) => {
@@ -521,9 +548,17 @@ const Editor = forwardRef<EditorApi, EditorProps>(
           {
             key: 'Enter',
             run: (view) => {
-              if (!suggestionRef.current) return false;
-              acceptFromSuggestion(view);
-              return true;
+              const sug = suggestionRef.current;
+              if (sug && (sug.index > 0 || !settingsRef.current.transliteration.autoCommit)) {
+                acceptFromSuggestion(view);
+                return true;
+              }
+              // Convert the word, then let Enter start the new line.
+              commitWord(view, '');
+              convertedRef.current = null;
+              updateSuggestion(null);
+              // An empty list item ends the list rather than spacing it out.
+              return continueList(view);
             },
           },
           {
@@ -564,12 +599,12 @@ const Editor = forwardRef<EditorApi, EditorProps>(
         ]),
       );
 
-      const view = new EditorView({
-        doc: initial,
-        parent: containerRef.current,
+      const createState = (doc: string) => EditorState.create({
+        doc,
         extensions: [
           basicSetup,
-          markdown(),
+          markdownLanguageSupport(),
+          liveMarkdown,
           EditorView.lineWrapping,
           highlightSelectionMatches(),
           syntaxHighlighting(highlightStyle),
@@ -579,21 +614,20 @@ const Editor = forwardRef<EditorApi, EditorProps>(
             if (update.docChanged && !ignoreRef.current) {
               onChangeRef.current(update.state.doc.toString());
             }
-            if (update.docChanged || update.selectionSet) {
-              const prevSel = update.startState.selection.main;
-              const nextSel = update.state.selection.main;
-              if (!nextSel.empty || nextSel.head !== prevSel.head) {
-                // word left behind; dismiss state resets when word changes in computeSuggestion
-              }
-              computeSuggestion(update.view);
+            // Suggest while typing, not when the cursor merely moves past a word.
+            if (update.docChanged) {
+              if (!ignoreRef.current) computeSuggestion(update.view);
               applyDirection(update.view);
-            }
+            } else if (update.selectionSet && suggestionRef.current) updateSuggestion(null);
           }),
         ],
       });
+      createStateRef.current = createState;
+      const view = new EditorView({ state: createState(initial), parent: containerRef.current });
       viewRef.current = view;
+      shownNoteRef.current = noteRef.current?.id;
+      view.dispatch({ effects: setLiveFormatting.of(settingsRef.current.liveFormatting !== false) });
       applyDirection(view);
-      computeSuggestion(view);
 
       return () => {
         view.destroy();
@@ -607,7 +641,15 @@ const Editor = forwardRef<EditorApi, EditorProps>(
       if (!view) return;
       const content = note ? note.content || '' : '';
       const current = view.state.doc.toString();
-      if (current !== content) {
+      if (shownNoteRef.current !== note?.id && createStateRef.current) {
+        // A fresh state, so Undo can't bring the previous note's text into this one.
+        shownNoteRef.current = note?.id;
+        view.setState(createStateRef.current(content));
+        view.dispatch({ effects: setLiveFormatting.of(settingsRef.current.liveFormatting !== false) });
+        convertedRef.current = null;
+        dismissedWordRef.current = null;
+        updateSuggestion(null);
+      } else if (current !== content) {
         ignoreRef.current = true;
         const head = view.state.selection.main.head;
         view.dispatch({
@@ -615,20 +657,19 @@ const Editor = forwardRef<EditorApi, EditorProps>(
           selection: { anchor: Math.min(head, content.length) },
         });
         ignoreRef.current = false;
+        updateSuggestion(null);
       }
       applyDirection(view);
-      computeSuggestion(view);
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [note?.id, note?.content, settings.writingDirection, settings.transliteration]);
+    }, [note?.id, note?.content, settings.writingDirection]);
 
-    // Recompute direction/suggestion when any transliteration setting changes.
     useEffect(() => {
-      const view = viewRef.current;
-      if (!view) return;
-      applyDirection(view);
-      computeSuggestion(view);
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [settings.transliteration, settings.writingDirection]);
+      updateSuggestion(null);
+    }, [settings.transliteration]);
+
+    useEffect(() => {
+      viewRef.current?.dispatch({ effects: setLiveFormatting.of(settings.liveFormatting !== false) });
+    }, [settings.liveFormatting]);
 
     useEffect(() => {
       const onResize = () => forceRender((n) => n + 1);
@@ -682,13 +723,13 @@ const Editor = forwardRef<EditorApi, EditorProps>(
                 }}
               >
                 <span dir="auto">{cand}</span>
-                <span className="translit-hint">{index === 0 ? 'Tab / Enter' : `${index + 1}`}</span>
+                <span className="translit-hint">{index === 0 ? 'Tab' : `${index + 1}`}</span>
               </button>
             ))}
             <div className="translit-footer">
               <span>↑↓</span>
               <span>Tab insert</span>
-              <span>Space writes #1</span>
+              <span>{suggestion.commit || suggestion.index > 0 ? 'Space writes it' : 'Space keeps English'}</span>
               <span>Esc dismiss</span>
             </div>
           </div>

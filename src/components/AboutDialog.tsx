@@ -52,6 +52,16 @@ Build and test tooling.
 ### unicode-name — MIT
 Unicode character names for the Transform menu.
 
+## Roman Urdu language data
+
+- Urdu spellchecking dictionary, Kashif Aqeel and contributors — LGPL 2.1 or later. https://github.com/gooselinux/hunspell-ur
+- FrequencyWords 2018 Urdu, Hermit Dave — CC BY-SA 4.0. https://github.com/hermitdave/FrequencyWords
+- Dakshina word pairs, via AI4Bharat Aksharantar — CC BY-SA 4.0. https://github.com/google-research-datasets/dakshina
+- IndicCorp word pairs, via AI4Bharat Aksharantar — CC0. https://indicnlp.ai4bharat.org/aksharantar/
+- Word sequence counts from Urdu Wikipedia contributors — CC BY-SA 3.0. https://ur.wikipedia.org/
+
+Sources and changes: public/language/NOTICE.md. LGPL 2.1 text: public/language/LGPL-2.1.txt.
+
 ## Fonts — SIL Open Font License 1.1
 
 - Kawkab Mono — Copyright (c) 2015 Abdullah Arif; portions Adobe Systems Incorporated. Reserved Font Name 'Source'.

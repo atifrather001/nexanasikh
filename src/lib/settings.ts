@@ -18,6 +18,7 @@ export const DEFAULT_SETTINGS: Settings = {
   ligatures: true,
   kerning: true,
   highlightDiacritics: true,
+  liveFormatting: true,
   responsiveTextSizing: true,
   showStats: true,
   showLineCount: true,
@@ -106,6 +107,8 @@ export function mergeSettings(raw: unknown): Settings {
       typeof input.highlightDiacritics === 'boolean'
         ? input.highlightDiacritics
         : D.highlightDiacritics,
+    liveFormatting:
+      typeof input.liveFormatting === 'boolean' ? input.liveFormatting : D.liveFormatting,
     responsiveTextSizing:
       typeof input.responsiveTextSizing === 'boolean'
         ? input.responsiveTextSizing

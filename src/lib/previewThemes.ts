@@ -266,7 +266,8 @@ li > p { margin-bottom: 0.4em; }
 .numerals-arabic-indic ol { list-style-type: arabic-indic; }
 .numerals-persian ol { list-style-type: persian; }
 .task-list-item { list-style: none; }
-.task-list-item-checkbox { margin-inline-end: 0.45em; accent-color: ${accent}; }
+.task-list-item-checkbox { margin-inline-end: 0.2em; color: ${accent}; font-family: "Apple Symbols", "Segoe UI Symbol", sans-serif; }
+u { text-underline-offset: 0.25em; }
 hr { border: 0; border-top: 1px solid ${border}; margin: 2em 0; }
 code {
   font-family: "Kawkab Mono", "Courier New", ui-monospace, SFMono-Regular, monospace;

@@ -2,6 +2,7 @@ import MarkdownIt from 'markdown-it';
 import footnote from 'markdown-it-footnote';
 import deflist from 'markdown-it-deflist';
 import taskLists from 'markdown-it-task-lists';
+import mark from 'markdown-it-mark';
 import DOMPurify from 'dompurify';
 
 const md = new MarkdownIt({
@@ -13,6 +14,7 @@ const md = new MarkdownIt({
 
 md.use(footnote);
 md.use(deflist);
+md.use(mark);
 md.use(taskLists, { enabled: false, label: false });
 
 const defaultLinkOpen =
@@ -58,8 +60,14 @@ const SANITIZE_CONFIG = {
   ADD_ATTR: ['target', 'rel', 'dir'],
 };
 
+/** Form controls are removed below, so draw checklist boxes as characters. */
+function drawCheckboxes(html: string): string {
+  return html.replace(/<input class="task-list-item-checkbox"([^>]*)>/g, (_match, attrs: string) =>
+    `<span class="task-list-item-checkbox">${attrs.includes('checked') ? '☑' : '☐'}</span>`);
+}
+
 export function renderMarkdown(source: string): string {
-  const rendered = md.render(source || '');
+  const rendered = drawCheckboxes(md.render(source || ''));
   const safe =
     typeof window !== 'undefined' && DOMPurify && typeof DOMPurify.sanitize === 'function'
       ? DOMPurify.sanitize(rendered, SANITIZE_CONFIG)

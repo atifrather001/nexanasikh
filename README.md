@@ -51,8 +51,16 @@ internally valid.
 
 - **BiDi-aware Markdown editor** — automatic writing-direction detection per
   paragraph; explicit LTR/RTL/Automatic control
-- **English → Urdu / Arabic transliteration** — type `Mein` and it becomes
-  `میں`; type `salam` → `سلام`; with ranked suggestions and a popover
+- **Formatting as you write** — headings, bold, lists, checklists and quotes look
+  formatted in the editor, and the Markdown symbols show only on the line you're
+  editing. Turn it off with **Show formatting** in the Format sidebar
+- **Format buttons and shortcuts** — headings, bold, italic, underline,
+  strikethrough, highlight, lists, checklists, quotes, links, images, tables,
+  code and clear formatting
+- **Roman Urdu typing** — type `mera khayal hai` and get `میرا خیال ہے`. It uses the
+  words around it to choose between spellings, works offline, and shows ranked
+  suggestions. **Backspace** right after a word brings back what you typed
+- **Arabic, Hebrew and other scripts** — the same typing with simpler word lists
 - **Auto-learned transliterations** — your preferred spellings are remembered
 - **Directional marks** — LRM, RLM, ALM, ZWJ, ZWNJ, LRE, RLE, PDF, LRO, RLO,
   LRI, RLI, FSI, PDI (from Katib's Insert menu)
@@ -79,7 +87,7 @@ internally valid.
 
 - Electron 45 + React 19 + TypeScript + Vite
 - CodeMirror 6 editor with Markdown language support
-- `urdu-text-utils` (MIT) for Roman Urdu transliteration
+- An offline Roman Urdu reader shared with NexaPage, with `urdu-text-utils` (MIT) as a fallback
 - `docx` for Word export, `DOMPurify` for HTML sanitization
 - Bundled SIL OFL 1.1 fonts
 
@@ -89,13 +97,14 @@ internally valid.
 Nexanasikh/
 ├── electron/           # Main process (IPC, storage, sync, exports, menus)
 ├── public/fonts/       # Bundled OFL fonts (copied from Katib)
+├── public/language/    # Roman Urdu word data (see its NOTICE.md)
 ├── src/
 │   ├── components/     # React UI (editor, preview, sidebars, dialogs, title bar)
 │   ├── lib/            # settings, direction, stats, themes, transliteration, markdown
 │   ├── store/          # React state provider
 │   ├── types.ts        # Shared TypeScript types / preload API
 │   └── main.tsx
-├── tests/              # Vitest unit tests (29 passing)
+├── tests/              # Vitest unit tests
 ├── build/icon.png      # App icon (generated)
 ├── electron-builder.yml # Packaging config (macOS arm64 + Windows x64)
 └── .github/workflows/release.yml  # CI: macOS arm64 + Windows x64 builds
@@ -137,7 +146,8 @@ There is no Intel Mac build — Nexanasikh targets macOS Apple Silicon only.
 
 Nexanasikh is MIT-licensed. It bundles open-source libraries (CodeMirror,
 markdown-it, urdu-text-utils, docx, DOMPurify, lucide-react, React, Electron)
-and fonts under the SIL Open Font License 1.1. Full notices are in the app under
+and fonts under the SIL Open Font License 1.1. The Roman Urdu data has its own
+licenses (`public/language/NOTICE.md`). Full notices are in the app under
 **About → Licenses** and mirror Katib's third-party software credits.
 
 The OFL permits bundling and redistribution with software, provided the copyright
@@ -163,7 +173,7 @@ provider and are easy to back up by hand.
 ## Testing
 
 ```bash
-npm test          # 29 Vitest unit tests
+npm test          # Vitest unit tests
 npm run test:e2e  # Playwright + Electron smoke test (real app, isolated profile)
 ```
 

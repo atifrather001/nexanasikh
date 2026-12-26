@@ -44,6 +44,10 @@ export function keyEventToCommand(event: KeyEventLike, platform: string): string
       if (alt && !shift) return 'format.image';
       if (!alt && !shift) return 'format.italic';
       return null;
+    case 'KeyU':
+      return !alt && !shift ? 'format.underline' : null;
+    case 'KeyX':
+      return shift && !alt ? 'format.strikethrough' : null;
     case 'KeyK':
       return !alt && !shift ? 'format.link' : null;
     case 'KeyT':
@@ -60,12 +64,15 @@ export function keyEventToCommand(event: KeyEventLike, platform: string): string
       return !alt ? (shift ? 'format.codeBlock' : 'format.inlineCode') : null;
     case 'Digit8':
       return shift && !alt ? 'format.bulletList' : null;
+    case 'Digit9':
+      return shift && !alt ? 'format.taskList' : null;
     case 'Digit7':
       return shift && !alt ? 'format.numberedList' : null;
     case 'Period':
       return shift && !alt ? 'format.blockquote' : null;
     case 'KeyH':
-      return alt && !shift ? 'format.hr' : null;
+      if (alt && !shift) return 'format.hr';
+      return shift && !alt ? 'format.highlight' : null;
     case 'KeyL':
       return shift && !alt ? 'view.toggleNight' : null;
     case 'KeyC':

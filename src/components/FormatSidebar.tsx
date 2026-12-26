@@ -4,7 +4,16 @@ import {
   Bold,
   Italic,
   Code,
-  Heading,
+  Eraser,
+  Heading1,
+  Heading2,
+  Heading3,
+  Highlighter,
+  ListTodo,
+  SquareCode,
+  Strikethrough,
+  Table,
+  Underline,
   List,
   Quote,
   Minus,
@@ -33,6 +42,7 @@ interface FormatSidebarProps {
   activeNote: Note | null;
   settings: any;
   onSettingsChange: (patch: any) => void;
+  onFormat: (action: string) => void;
   onExportWord?: () => void;
   onExportPdf?: () => void;
   onExportHtml?: () => void;
@@ -55,6 +65,7 @@ function FormatSidebar({
   activeNote,
   settings,
   onSettingsChange,
+  onFormat,
   onExportWord,
   onExportPdf,
   onExportHtml,
@@ -65,11 +76,6 @@ function FormatSidebar({
   onOpenSettings,
 }: FormatSidebarProps) {
   if (!visible) return null;
-
-  const insertMark = (open: string, close: string) => {
-    const api = (editorRef.current as any)?.insertText;
-    if (api) api(`${open}${close}`);
-  };
 
   const insertBidiMark = (key: BidiMarkKey) => {
     const api = (editorRef.current as any)?.insertText;
@@ -88,6 +94,8 @@ function FormatSidebar({
       key={title}
       className="icon-btn"
       title={title}
+      // Keep the text selected in the editor.
+      onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}
       aria-label={title}
       style={{
@@ -114,16 +122,36 @@ function FormatSidebar({
       <div className="sidebar-body">
         <div className="sidebar-section-title">Markdown</div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, marginBottom: 10 }}>
-          {btn('Bold', Bold, () => insertMark('**', '**'))}
-          {btn('Italic', Italic, () => insertMark('*', '*'))}
-          {btn('Inline code', Code, () => insertMark('`', '`'))}
-          {btn('Link', LinkIcon, () => insertMark('[text](url)', ''))}
-          {btn('Heading', Heading, () => insertMark('## ', ''))}
-          {btn('Bulleted list', List, () => insertMark('- ', ''))}
-          {btn('Numbered list', ListOrdered, () => insertMark('1. ', ''))}
-          {btn('Blockquote', Quote, () => insertMark('> ', ''))}
-          {btn('Horizontal rule', Minus, () => insertMark('\n\n---\n\n', ''))}
-          {btn('Image', ImageIcon, () => insertMark('![alt text](image-url)', ''))}
+          {btn('Bold', Bold, () => onFormat('format.bold'))}
+          {btn('Italic', Italic, () => onFormat('format.italic'))}
+          {btn('Underline', Underline, () => onFormat('format.underline'))}
+          {btn('Strikethrough', Strikethrough, () => onFormat('format.strikethrough'))}
+          {btn('Heading 1', Heading1, () => onFormat('format.heading1'))}
+          {btn('Heading 2', Heading2, () => onFormat('format.heading2'))}
+          {btn('Heading 3', Heading3, () => onFormat('format.heading3'))}
+          {btn('Highlight', Highlighter, () => onFormat('format.highlight'))}
+          {btn('Bulleted list', List, () => onFormat('format.bulletList'))}
+          {btn('Numbered list', ListOrdered, () => onFormat('format.numberedList'))}
+          {btn('Checklist', ListTodo, () => onFormat('format.taskList'))}
+          {btn('Blockquote', Quote, () => onFormat('format.blockquote'))}
+          {btn('Link', LinkIcon, () => onFormat('format.link'))}
+          {btn('Image', ImageIcon, () => onFormat('format.image'))}
+          {btn('Table', Table, () => onFormat('format.table'))}
+          {btn('Horizontal rule', Minus, () => onFormat('format.hr'))}
+          {btn('Inline code', Code, () => onFormat('format.inlineCode'))}
+          {btn('Code block', SquareCode, () => onFormat('format.codeBlock'))}
+          {btn('Clear formatting', Eraser, () => onFormat('format.clear'))}
+        </div>
+
+        <div className="setting-toggle" style={{ marginBottom: 8, fontSize: 12 }}>
+          <span>Show formatting</span>
+          <button
+            className={`badge ${settings.liveFormatting ? 'on' : ''}`}
+            title="Show formatted text in the editor, with the Markdown symbols only on the line you're editing"
+            onClick={() => onSettingsChange({ liveFormatting: !settings.liveFormatting })}
+          >
+            {settings.liveFormatting ? 'on' : 'off'}
+          </button>
         </div>
 
         <button className="rich-btn" onClick={() => onTransliterateSelection?.()} title="Transliterate selected text with the current target language">

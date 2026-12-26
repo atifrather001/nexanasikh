@@ -639,6 +639,24 @@
   padding: 2px 6px;
 }
 
+/* ---------- formatted text in the editor ---------- */
+.editor-wrapper .cm-md-h { font-weight: 700; color: var(--syntax-heading); line-height: 1.5; }
+.editor-wrapper .cm-md-h1 { font-size: 1.7em; }
+.editor-wrapper .cm-md-h2 { font-size: 1.4em; }
+.editor-wrapper .cm-md-h3 { font-size: 1.2em; }
+.editor-wrapper .cm-md-h4 { font-size: 1.08em; }
+.editor-wrapper .cm-md-h span { text-decoration: none; }
+.editor-wrapper .cm-md-quote { border-inline-start: 3px solid var(--accent); padding-inline-start: 14px; }
+.editor-wrapper .cm-md-rule { background: linear-gradient(var(--border-strong), var(--border-strong)) center / 100% 1px no-repeat; }
+.editor-wrapper .cm-md-highlight { background: var(--accent-soft-2); border-radius: 3px; }
+.editor-wrapper .cm-md-underline { text-decoration: underline; text-underline-offset: 0.25em; }
+.editor-wrapper .cm-md-code,
+.editor-wrapper .cm-md-codeblock { font-family: "Kawkab Mono", ui-monospace, monospace; background: var(--code-bg); }
+.editor-wrapper .cm-md-code { border-radius: 4px; font-size: 0.88em; }
+.editor-wrapper .cm-md-codeblock { font-size: 0.88em; direction: ltr; text-align: left; }
+.editor-wrapper .cm-md-bullet { color: var(--syntax-list); }
+.editor-wrapper .cm-md-checkbox { width: 0.85em; height: 0.85em; margin: 0; accent-color: var(--accent); vertical-align: -0.06em; cursor: pointer; }
+
 /* ---------- proportion tuning ---------- */
 .sidebar { flex: 0 0 258px; width: 258px; }
 .sidebar.format-sidebar { flex: 0 0 232px; width: 232px; }

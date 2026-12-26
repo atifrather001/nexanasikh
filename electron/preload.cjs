@@ -82,6 +82,10 @@ const api = {
     loadCustom: (fileName) => ipcRenderer.invoke('fonts:load-custom', fileName),
   },
 
+  language: {
+    read: () => ipcRenderer.invoke('language:read'),
+  },
+
   clipboard: {
     write: (payload) => ipcRenderer.invoke('clipboard:write', payload),
   },

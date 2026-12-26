@@ -12,7 +12,7 @@ import { mergeSettings } from '../lib/settings';
 import { applyTheme, resolveColorMode, PAPER_PALETTE } from '../lib/themes';
 import { keyEventToCommand, isTypingTarget } from '../lib/keymap';
 import { resolveDirection } from '../lib/direction';
-import { normalizeKey } from '../lib/transliterate';
+import { loadUrduEngine, normalizeKey } from '../lib/transliterate';
 import { buildDocumentHtml } from '../lib/htmlDoc';
 import { collectFontEmbedMap } from '../lib/exportFonts';
 import TitleBar from './TitleBar';
@@ -37,11 +37,11 @@ const WELCOME_BODY = [
   '',
   'Start typing with your English keyboard — try `mein`, `aap kaise hain`, `salam`, `shukriya` or `kitab`.',
   '',
-  'Press **Space** to accept the first suggestion, or **Tab** / **Enter** to choose from the popover. Change the target to Arabic in **Settings** to get Arabic suggestions.',
+  'Press **Space** to accept the first suggestion, or use the arrow keys and **Tab** to choose another. **Backspace** straight afterwards brings back what you typed. Change the target to Arabic in **Settings** to get Arabic suggestions.',
   '',
   '## Everything you need',
   '',
-  '- Markdown formatting in the **Format** sidebar',
+  '- Markdown shown as you write: type `**bold**` or `# heading`, or use the **Format** sidebar',
   '- Live preview with the Bulaq, Furja, Layla, Tabriz and Classic themes',
   '- Export to **PDF**, **HTML** or **Microsoft Word (.docx)**',
   '- Live word, character, letter, sentence and line statistics',
@@ -116,6 +116,14 @@ function Shell({
         store.setLoading(false);
       }
     })();
+  }, []);
+
+  // ---------- Roman Urdu reader ----------
+  useEffect(() => {
+    // The built-in word lists cover the moment before it's ready.
+    window.nexa.language.read().then(loadUrduEngine).catch((error) => {
+      console.error('Roman Urdu data could not be loaded', error);
+    });
   }, []);
 
   // ---------- theme application ----------
@@ -439,6 +447,9 @@ function Shell({
       case 'view.syncNow':
         void api.sync.run();
         return;
+      case 'view.toggleLiveFormatting':
+        void s.setSettings({ liveFormatting: !s.settings.liveFormatting });
+        return;
       case 'format.toggleDiacritics':
         void s.setSettings({ highlightDiacritics: !s.settings.highlightDiacritics });
         return;
@@ -544,6 +555,7 @@ function Shell({
           activeNote={activeNote}
           settings={store.settings}
           onSettingsChange={(patch) => store.setSettings(patch)}
+          onFormat={(action) => dispatchRef.current(action)}
           onExportWord={() => void exportCurrent('docx')}
           onExportPdf={() => void exportCurrent('pdf')}
           onExportHtml={() => void exportCurrent('html')}
