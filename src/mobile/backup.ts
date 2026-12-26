@@ -1,11 +1,14 @@
 import type { Note } from '../types';
-import { isSafeId } from './noteFile';
+import { isSafeId, newId } from './noteFile';
 
 export function makeBackup(notes: Note[]): string {
   return JSON.stringify({ app: 'Nexanasikh', version: 1, savedAt: new Date().toISOString(), notes }, null, 1);
 }
 
-/** The notes in a backup that are missing here or newer than the copy here. */
+/**
+ * The notes to store from a backup: those missing here, newer than the copy
+ * here, or in the trash here. Nothing that is only in the trash is overwritten.
+ */
 export function readBackup(text: string, current: Note[]): Note[] {
   let data: any;
   try {
@@ -30,6 +33,18 @@ export function readBackup(text: string, current: Note[]): Note[] {
       deletedAt: typeof n.deletedAt === 'string' ? n.deletedAt : null,
     };
     const old = here.get(note.id);
+    if (old?.deleted && !note.deleted) {
+      // Moving a note to the trash makes it newer than the backup, but it was
+      // chosen to come back. `updated` is new so that the desktop app agrees.
+      const same = old.content === note.content && old.title === note.title;
+      const copy = current.some((n) => !n.deleted && n.title === note.title && n.content === note.content);
+      if (same) found.set(note.id, { ...note, updated: new Date().toISOString() });
+      else if (!copy) {
+        const id = newId();
+        found.set(id, { ...note, id });
+      }
+      continue;
+    }
     if (!old || Date.parse(old.updated) < Date.parse(note.updated)) found.set(note.id, note);
   }
   return [...found.values()];

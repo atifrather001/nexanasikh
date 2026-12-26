@@ -276,7 +276,10 @@ function Shell() {
       storeRef.current.upsertNote(note);
     }
     markBackedUp(notes);
-    if (notes.length === 0) return 'Everything in this backup is already here.';
+    if (notes.length === 0) {
+      const inTrash = storeRef.current.notes.some((note) => note.deleted);
+      return `Everything in this backup is already here.${inTrash ? ' Deleted notes are under Trash, on the notes list.' : ''}`;
+    }
     return `Restored ${notes.length} ${notes.length === 1 ? 'note' : 'notes'}.`;
   };
 

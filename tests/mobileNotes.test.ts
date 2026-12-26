@@ -144,6 +144,29 @@ describe('notes from other apps', () => {
   });
 });
 
+describe('restoring notes that were deleted', () => {
+  const later = '2027-01-01T00:00:00.000Z';
+  const trashed = (patch = {}) => note({ deleted: true, deletedAt: later, updated: later, ...patch });
+  it('brings a note back from the trash', () => {
+    const [back, ...rest] = readBackup(makeBackup([note()]), [trashed()]);
+    expect(rest).toEqual([]);
+    expect(back).toMatchObject({ id: 'a1', content: note().content, deleted: false, deletedAt: null });
+  });
+
+  it('keeps different text that is in the trash, and does not add a second copy', () => {
+    const here = [trashed({ content: 'نیا متن' })];
+    const back = readBackup(makeBackup([note()]), here);
+    expect(back).toHaveLength(1);
+    expect(back[0]).toMatchObject({ content: note().content, deleted: false });
+    expect(back[0].id).not.toBe('a1');
+    expect(readBackup(makeBackup([note()]), [...here, ...back])).toEqual([]);
+  });
+
+  it('leaves the trash alone when the backup has the note in the trash too', () => {
+    expect(readBackup(makeBackup([trashed()]), [trashed()])).toEqual([]);
+  });
+});
+
 describe('backup reminder', () => {
   it('counts notes that are new, changed or moved to the trash since the last backup', () => {
     const old = note({ id: 'old' });
