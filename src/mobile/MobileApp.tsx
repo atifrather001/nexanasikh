@@ -29,7 +29,7 @@ import { applyTheme, resolveColorMode, THEMES } from '../lib/themes';
 import { loadUrduEngine, normalizeKey, TRANSLIT_TARGETS } from '../lib/transliterate';
 import { HIGHLIGHT_COLORS, withoutHighlightTags } from '../lib/highlight';
 import { makeBackup, readBackup } from './backup';
-import { isNative, library, readLanguageFiles, saveFile, settingsStore, shouldInstall } from './device';
+import { isNative, library, onUpdateReady, readLanguageFiles, saveFile, settingsStore, shouldInstall } from './device';
 import { newId } from './noteFile';
 
 const WELCOME = [
@@ -168,6 +168,21 @@ function Shell() {
     };
   }, [flush]);
 
+  // ---------- new versions of the web app ----------
+  const [updateReady, setUpdateReady] = useState(false);
+  useEffect(() => onUpdateReady(() => setUpdateReady(true)), []);
+
+  const openUpdate = async () => {
+    if (pending.current) {
+      const { note, timer } = pending.current;
+      clearTimeout(timer);
+      pending.current = null;
+      await save(note);
+    }
+    // A note that could not be stored exists only on this page.
+    if (unsaved.current.size === 0) window.location.reload();
+  };
+
   const editNote = useCallback((patch: Partial<Note>) => {
     const s = storeRef.current;
     const current = s.notes.find((n) => n.id === s.activeNoteId);
@@ -229,6 +244,12 @@ function Shell() {
   return (
     <div className="phone">
       {store.error && <div className="phone-error" role="alert">{store.error}</div>}
+      {updateReady && (
+        <div className="phone-update" role="status">
+          <span>A new version is ready.</span>
+          <button className="phone-text" onClick={() => void openUpdate()}>Update</button>
+        </div>
+      )}
       {active ? (
         <>
           <header className="phone-bar">

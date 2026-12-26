@@ -104,6 +104,33 @@ function followKeyboard(): void {
   update();
 }
 
+let updated = false;
+/** Calls back once a newer version of the web app is stored and ready to open. */
+export function onUpdateReady(callback: () => void): () => void {
+  if (updated) callback();
+  window.addEventListener('app-updated', callback);
+  return () => window.removeEventListener('app-updated', callback);
+}
+
+/** Stores the app for offline use, and looks for a newer version when it is opened again. */
+function keepUpdated(workers: ServiceWorkerContainer): void {
+  // The first version to be stored is the one already on screen.
+  let running = workers.controller;
+  workers.addEventListener('controllerchange', () => {
+    if (running) {
+      updated = true;
+      window.dispatchEvent(new Event('app-updated'));
+    }
+    running = workers.controller;
+  });
+  workers.register('./sw.js', { updateViaCache: 'none' }).then((registration) => {
+    document.addEventListener('visibilitychange', () => {
+      // Being offline is not a failure.
+      if (document.visibilityState === 'visible') registration.update().catch(() => {});
+    });
+  }).catch((error) => console.error('Offline use is not available', error));
+}
+
 export function prepareDevice(): void {
   if (isNative) {
     if (Capacitor.getPlatform() === 'ios') void Keyboard.setAccessoryBarVisible({ isVisible: false });
@@ -116,6 +143,6 @@ export function prepareDevice(): void {
   followKeyboard();
   void navigator.storage?.persist?.().catch(() => {});
   if (import.meta.env.PROD) {
-    navigator.serviceWorker?.register('./sw.js').catch((error) => console.error('Offline use is not available', error));
+    if (navigator.serviceWorker) keepUpdated(navigator.serviceWorker);
   }
 }
