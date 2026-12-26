@@ -5,6 +5,7 @@ import { Preferences } from '@capacitor/preferences';
 import type { Settings } from '../types';
 import type { LanguageFiles } from '../lib/urduEngine';
 import { NoteLibrary, type NoteFiles } from './library';
+import { webFiles } from './webFiles';
 
 declare const __LANGUAGE_FILES__: string[];
 
@@ -30,7 +31,7 @@ const deviceFiles: NoteFiles = {
   remove: (path) => Filesystem.deleteFile({ path, directory }),
 };
 
-export const library = new NoteLibrary(deviceFiles);
+export const library = new NoteLibrary(isNative ? deviceFiles : webFiles);
 
 const PHONE_DEFAULTS: Partial<Settings> = { appearance: 'system', responsiveTextSizing: false };
 

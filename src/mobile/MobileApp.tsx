@@ -124,12 +124,26 @@ function Shell() {
   }, [settings.theme, settings.appearance]);
 
   // ---------- saving ----------
+  // Notes whose last save failed. They are tried again until they are stored.
+  const unsaved = useRef(new Map<string, Note>());
+  const retryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
   const save = useCallback(async (note: Note) => {
+    const failed = unsaved.current;
     try {
       await library.save(note);
-      storeRef.current.setError(null);
+      if ((failed.get(note.id)?.updated ?? '') <= note.updated) failed.delete(note.id);
+      if (failed.size === 0) storeRef.current.setError(null);
     } catch (error) {
-      storeRef.current.setError(`This note could not be saved. ${error instanceof Error ? error.message : error}`);
+      if ((failed.get(note.id)?.updated ?? '') <= note.updated) failed.set(note.id, note);
+      storeRef.current.setError(`This note is not saved yet. Trying again. ${error instanceof Error ? error.message : error}`);
+      clearTimeout(retryTimer.current);
+      retryTimer.current = setTimeout(() => {
+        for (const item of [...failed.values()]) {
+          // A newer edit saves itself.
+          if (pending.current?.note.id !== item.id) void save(item);
+        }
+      }, 2000);
     }
   }, []);
 
