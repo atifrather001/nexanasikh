@@ -87,6 +87,8 @@ label.phone-setting:has(.phone-file) { color: var(--accent-strong); }
    so the tools go under the title and suggestions under the word. */
 .embedded .phone-tools { order: 1; height: 48px; padding-bottom: 0; border: solid var(--border); border-width: 1px 0; }
 .embedded .phone-page { order: 2; }
+/* Kept above the keyboard, or the host app scrolls the tools out of sight. */
+@media (pointer: coarse) { .embedded .phone:has(.cm-content:focus, .phone-title:focus) { height: 52%; } }
 .embedded .phone .translit-popover {
   top: var(--word-bottom) !important; bottom: auto; height: 48px; padding-bottom: 0;
   border-bottom: 1px solid var(--border); box-shadow: var(--shadow-soft);

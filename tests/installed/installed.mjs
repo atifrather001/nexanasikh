@@ -13,7 +13,9 @@ const assert = (ok, what) => { if (!ok) throw new Error(`FAILED: ${what}`); cons
 // 1. The project's own smoke test, pointed at the installed app.
 let test = fs.readFileSync(path.join(repo, 'tests/e2e.mjs'), 'utf8')
   .replace("args: ['.'],", `executablePath: ${JSON.stringify(path.resolve(exe))}, args: [],`)
-  .replace("'Meta+ArrowDown'", JSON.stringify(end));
+  .replace("'Meta+ArrowDown'", JSON.stringify(end))
+  // Windows also has a Close button in the title bar.
+  .replace("getByRole('button', { name: /Close/ })", "locator('[role=dialog]').getByRole('button', { name: /Close/ })");
 fs.writeFileSync(path.join(repo, 'tests/e2e-installed.mjs'), test);
 const r = spawnSync(process.execPath, ['tests/e2e-installed.mjs'], { cwd: repo, stdio: 'inherit' });
 fs.rmSync(path.join(repo, 'tests/e2e-installed.mjs'));

@@ -193,6 +193,8 @@ const Editor = forwardRef<EditorApi, EditorProps>(
     const shownNoteRef = useRef<string | undefined>(undefined);
     /** The last word Space converted, so Backspace can bring it back. */
     const convertedRef = useRef<{ from: number; to: number; typed: string; text: string; word: string } | null>(null);
+    /** Where a tapped suggestion ended: the next word typed there needs a space first. */
+    const tappedRef = useRef<number | null>(null);
     const dismissedWordRef = useRef<string | null>(null);
     const suggestionRef = useRef<Suggestion | null>(null);
     const [suggestion, setSuggestionState] = useState<Suggestion | null>(null);
@@ -613,6 +615,15 @@ const Editor = forwardRef<EditorApi, EditorProps>(
           diacriticPlugin,
           translitKeymap,
           softKeyboard ? EditorView.inputHandler.of((view, from, to, text) => {
+            if (from === to && from === tappedRef.current && /^[\p{L}\p{N}]/u.test(text)) {
+              view.dispatch({
+                changes: { from, insert: ` ${text}` },
+                selection: { anchor: from + text.length + 1 },
+                userEvent: 'input.type',
+                scrollIntoView: true,
+              });
+              return true;
+            }
             if (from !== to || from !== view.state.selection.main.head || !/^[ \u00a0]/.test(text)) return false;
             if (!commitWord(view, ` ${text.slice(1)}`)) return false;
             if (text.length > 1) {
@@ -623,6 +634,7 @@ const Editor = forwardRef<EditorApi, EditorProps>(
             return true;
           }) : [],
           EditorView.updateListener.of((update) => {
+            if (update.docChanged || update.selectionSet) tappedRef.current = null;
             if (update.docChanged && !ignoreRef.current) {
               onChangeRef.current(update.state.doc.toString());
             }
@@ -733,7 +745,9 @@ const Editor = forwardRef<EditorApi, EditorProps>(
                 onMouseDown={(e) => {
                   e.preventDefault();
                   const view = viewRef.current;
-                  if (view) acceptFromSuggestion(view, index);
+                  if (!view) return;
+                  acceptFromSuggestion(view, index);
+                  if (softKeyboard) tappedRef.current = view.state.selection.main.head;
                 }}
               >
                 <span dir="auto">{cand}</span>
