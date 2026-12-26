@@ -189,7 +189,7 @@ the Files app under Nexanasikh. Sync, exports and custom fonts are desktop only.
 
 The live copy is at https://atifrather001.github.io/nexanasikh/app/. GitHub Pages serves `docs/`, so to update it run `npm run publish:web`, which rebuilds `docs/app/`, then commit and push to `main`.
 
-`npm run build:web` writes the same phone app to `dist-web/` as a website that can be added to the Home Screen and opens offline. Notes stay in the browser on that device; Settings has a backup and restore. `npm run build:preview` writes a version for a private preview page, without offline use.
+`npm run build:web` writes the same phone app to `dist-web/` as a website that can be added to the Home Screen and opens offline. Notes stay in the browser on that device; Settings opens Markdown and text files as new notes, saves all notes as one readable web page, and has a backup and restore. `npm run build:preview` writes a version for a private preview page, without offline use.
 
 ## Testing
 

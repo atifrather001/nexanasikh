@@ -25,11 +25,14 @@ import Editor, { type EditorApi } from '../components/Editor';
 import Preview from '../components/Preview';
 import { StoreProvider, useStore } from '../store/StoreProvider';
 import { FONTS } from '../lib/fonts';
+import { getPreviewFontFiles } from '../lib/previewThemes';
 import { applyTheme, resolveColorMode, THEMES } from '../lib/themes';
 import { loadUrduEngine, normalizeKey, TRANSLIT_TARGETS } from '../lib/transliterate';
 import { HIGHLIGHT_COLORS, withoutHighlightTags } from '../lib/highlight';
 import { makeBackup, readBackup } from './backup';
-import { isNative, library, onUpdateReady, readLanguageFiles, saveFile, settingsStore, shouldInstall } from './device';
+import { readTextFiles } from './importFiles';
+import { makeReadableCopy } from './readable';
+import { isNative, library, onUpdateReady, readFonts, readLanguageFiles, saveFile, settingsStore, shouldInstall } from './device';
 import { newId } from './noteFile';
 
 const WELCOME = [
@@ -231,6 +234,20 @@ function Shell() {
     return `Restored ${notes.length} ${notes.length === 1 ? 'note' : 'notes'}.`;
   };
 
+  const importFiles = async (files: File[]): Promise<string> => {
+    const { notes, skipped, unreadable } = await readTextFiles(files, storeRef.current.notes);
+    for (const note of notes) {
+      await library.save(note);
+      storeRef.current.upsertNote(note);
+    }
+    const count = (n: number) => `${n} ${n === 1 ? 'note' : 'notes'}`;
+    return [
+      notes.length > 0 && `Added ${count(notes.length)}. Tap Done to see your notes.`,
+      skipped.length > 0 && `${count(skipped.length)} already here.`,
+      unreadable.length > 0 && `Not a text file: ${unreadable.join(', ')}.`,
+    ].filter(Boolean).join(' ');
+  };
+
   const learn = useCallback((target: TranslitTarget, word: string, candidate: string) => {
     const s = storeRef.current;
     const learned = s.settings.learnedTransliterations;
@@ -304,7 +321,12 @@ function Shell() {
           settings={settings}
           onChange={(patch) => void store.setSettings(patch)}
           onBackup={() => saveFile(`Nexanasikh backup ${new Date().toLocaleDateString('en-CA')}.json`, makeBackup(store.notes))}
+          onReadable={async () => {
+            const page = makeReadableCopy(store.notes, settings, await readFonts(getPreviewFontFiles(settings.previewTheme)));
+            await saveFile(`Nexanasikh notes ${new Date().toLocaleDateString('en-CA')}.html`, page, 'text/html');
+          }}
           onRestore={restore}
+          onImport={importFiles}
           onClose={() => setSettingsOpen(false)}
         />
       )}
@@ -438,11 +460,13 @@ function FormatBar({ editorRef, settings, onSettings }: {
   );
 }
 
-function SettingsSheet({ settings, onChange, onBackup, onRestore, onClose }: {
+function SettingsSheet({ settings, onChange, onBackup, onReadable, onRestore, onImport, onClose }: {
   settings: Settings;
   onChange: (patch: Partial<Settings>) => void;
   onBackup: () => Promise<void>;
+  onReadable: () => Promise<void>;
   onRestore: (file: File) => Promise<string>;
+  onImport: (files: File[]) => Promise<string>;
   onClose: () => void;
 }) {
   const [message, setMessage] = useState('');
@@ -510,8 +534,24 @@ function SettingsSheet({ settings, onChange, onBackup, onRestore, onClose }: {
         {choice('Colour', settings.theme, THEMES.map((t) => [t.id, t.name]), (theme) => onChange({ theme }))}
         {!isNative && (
           <>
+            <label className="phone-setting">
+              <span>Open notes from another app<small>Markdown (.md) or text files, several at once</small></span>
+              <input
+                className="phone-file" type="file" multiple
+                // The last type is any file: iPhones grey out .md files they don't know.
+                accept=".md,.markdown,.txt,text/plain,application/octet-stream"
+                onChange={(e) => {
+                  const files = [...(e.target.files ?? [])];
+                  e.target.value = '';
+                  if (files.length) void attempt(() => onImport(files));
+                }}
+              />
+            </label>
+            <button className="phone-setting" onClick={() => void attempt(async () => { await onReadable(); return ''; })}>
+              <span>Save notes to read<small>One page you can open and print, without the trash</small></span>
+            </button>
             <button className="phone-setting" onClick={() => void attempt(async () => { await onBackup(); return ''; })}>
-              Save a backup of all notes
+              <span>Save a backup<small>For restoring your notes later, not for reading</small></span>
             </button>
             <label className="phone-setting">
               Restore from a backup

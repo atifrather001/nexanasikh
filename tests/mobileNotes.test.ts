@@ -2,6 +2,9 @@ import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
 import type { Note } from '../src/types';
 import { makeBackup, readBackup } from '../src/mobile/backup';
+import { readTextFiles } from '../src/mobile/importFiles';
+import { makeReadableCopy } from '../src/mobile/readable';
+import { DEFAULT_SETTINGS } from '../src/lib/settings';
 import { NoteLibrary, type NoteFiles } from '../src/mobile/library';
 import { filenameMatchesTitle, parseNote, sanitizeTitle, serializeNote } from '../src/mobile/noteFile';
 
@@ -97,5 +100,46 @@ describe('phone backup', () => {
     expect(() => readBackup('{"notes":[]}', [])).toThrow('not a Nexanasikh backup');
     expect(readBackup(JSON.stringify({ app: 'Nexanasikh', notes: [null, { id: '../x', content: '' }, { id: 'ok', content: 'hi' }] }), []))
       .toEqual([note({ id: 'ok', title: 'Untitled', content: 'hi', created: new Date(0).toISOString(), updated: new Date(0).toISOString() })]);
+  });
+});
+
+describe('readable copy', () => {
+  const copy = (notes: Parameters<typeof makeBackup>[0]) => makeReadableCopy(notes, DEFAULT_SETTINGS, {});
+  it('shows every note but the trash, newest first, each in its own direction', () => {
+    const page = copy([
+      note({ id: 'a', title: 'پرانا', content: 'ایک <mark class="hl-pink">دو</mark>[^1]\n\n[^1]: حاشیہ', updated: '2026-01-01T12:00:00.000Z' }),
+      note({ id: 'b', title: 'Untitled', content: 'New **words**\nnext line', updated: '2026-01-02T12:00:00.000Z' }),
+      note({ id: 'c', title: 'حذف شدہ', content: 'ردی', deleted: true }),
+    ]);
+    expect(page.indexOf('<strong>words')).toBeLessThan(page.indexOf('پرانا'));
+    expect(page).toMatch(/dir="rtl" lang="ur">\s*<h1 dir="auto">پرانا/);
+    expect(page).toMatch(/words<\/strong><br>\s*next line/);
+    expect(page).toContain('1 January 2026');
+    expect(page).toContain('href="#note2-fn1"');
+    expect(page).not.toMatch(/ردی|حذف|<h1[^>]*>Untitled/);
+  });
+
+  it('says so when there is nothing to save', () => {
+    expect(() => copy([note({ deleted: true })])).toThrow('no notes');
+  });
+});
+
+describe('notes from other apps', () => {
+  const day = Date.parse('2025-04-04T12:00:00.000Z');
+  const file = (name: string, data: BlobPart) => new File([data], name, { lastModified: day });
+  it('makes a new note from each file and leaves the others alone', async () => {
+    const here = [note({ id: 'x', title: 'راشن', content: 'پہلے سے' })];
+    const { notes, skipped, unreadable } = await readTextFiles([
+      file('راشن.md', '\ufeff# چینی\r\nدو کلو'),
+      file('آئٹمز.txt'.normalize('NFD'), 'قیمت'),
+      file('photo.md', new Uint8Array([0xff, 0xd8, 0x00, 0x10])),
+      file('meta.md', '---\ntags: x\n---\ntext'),
+    ], here);
+    expect(notes.map((n) => [n.title, n.content])).toEqual([['راشن', '# چینی\nدو کلو'], ['آئٹمز', 'قیمت'], ['meta', '---\ntags: x\n---\ntext']]);
+    expect(notes[0]).toMatchObject({ created: '2025-04-04T12:00:00.000Z', deleted: false });
+    expect(new Set([...notes, ...here].map((n) => n.id)).size).toBe(4);
+    expect(unreadable).toEqual(['photo.md']);
+    expect(skipped).toEqual([]);
+    expect(await readTextFiles([file('راشن.md', '# چینی\nدو کلو')], notes)).toMatchObject({ notes: [], skipped: ['راشن.md'] });
   });
 });

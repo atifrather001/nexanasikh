@@ -70,14 +70,14 @@ export async function readLanguageFiles(): Promise<LanguageFiles> {
 }
 
 /** Hand a file to the person: the share sheet on a phone, a download elsewhere. */
-export async function saveFile(name: string, text: string): Promise<void> {
+export async function saveFile(name: string, text: string, type = 'application/json'): Promise<void> {
   if (isEmbedded) {
     const downloads = await (window as any).claude?.use?.('downloads');
     if (!downloads) throw new Error('Saving a file is not available in this preview.');
     await downloads.save({ filename: name, data: text });
     return;
   }
-  const file = new File([text], name, { type: 'application/json' });
+  const file = new File([text], name, { type });
   if (navigator.maxTouchPoints > 0 && navigator.canShare?.({ files: [file] })) {
     await navigator.share({ files: [file] });
     return;
@@ -87,6 +87,19 @@ export async function saveFile(name: string, text: string): Promise<void> {
   link.download = name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+}
+
+/** The app's own font files as base64, to keep inside a saved page. */
+export async function readFonts(files: string[]): Promise<Record<string, string>> {
+  const read = async (file: string) => {
+    const response = await fetch(`./fonts/${file}`);
+    if (!response.ok) throw new Error('The fonts for this page could not be read.');
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    let text = '';
+    for (let i = 0; i < bytes.length; i += 32768) text += String.fromCharCode(...bytes.subarray(i, i + 32768));
+    return [file, btoa(text)] as const;
+  };
+  return Object.fromEntries(await Promise.all(files.map(read)));
 }
 
 /** The iPhone app shrinks above the keyboard by itself; a web page has to follow it. */

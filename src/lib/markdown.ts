@@ -66,7 +66,9 @@ function drawCheckboxes(html: string): string {
     `<span class="task-list-item-checkbox">${attrs.includes('checked') ? '☑' : '☐'}</span>`);
 }
 
-export function renderMarkdown(source: string): string {
+/** `keepLines` shows each written line on its own line, as in the editor. */
+export function renderMarkdown(source: string, keepLines = false): string {
+  md.set({ breaks: keepLines });
   const rendered = drawCheckboxes(md.render(source || ''));
   const safe =
     typeof window !== 'undefined' && DOMPurify && typeof DOMPurify.sanitize === 'function'

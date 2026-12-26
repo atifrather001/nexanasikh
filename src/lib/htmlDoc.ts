@@ -14,6 +14,8 @@ export function escapeHtml(text: string): string {
 export interface DocumentHtmlOptions {
   title: string;
   markdown: string;
+  /** Finished HTML to show instead of `markdown`. */
+  content?: string;
   previewTheme: string;
   customCSS?: string | null;
   palette: Record<string, string>;
@@ -33,7 +35,7 @@ export function buildDocumentHtml(options: DocumentHtmlOptions): string {
     mode: options.mode,
   });
   const fontCss = buildPreviewFontCss(options.previewTheme, options.fontEmbed || null);
-  const content = renderMarkdown(options.markdown);
+  const content = options.content ?? renderMarkdown(options.markdown);
   const numeralsClass =
     options.numerals === 'arabic-indic'
       ? 'numerals-arabic-indic'

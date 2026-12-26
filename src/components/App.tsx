@@ -12,6 +12,7 @@ import { mergeSettings } from '../lib/settings';
 import { applyTheme, resolveColorMode, PAPER_PALETTE } from '../lib/themes';
 import { keyEventToCommand, isTypingTarget } from '../lib/keymap';
 import { resolveDirection } from '../lib/direction';
+import { withoutHighlightTags } from '../lib/highlight';
 import { loadUrduEngine, normalizeKey } from '../lib/transliterate';
 import { buildDocumentHtml } from '../lib/htmlDoc';
 import { collectFontEmbedMap } from '../lib/exportFonts';
@@ -273,7 +274,7 @@ function Shell({
     if (!note) return;
     const settings = s.settings;
     const safeName = (note.title || 'Nexanasikh').replace(/[\\/:*?"<>|]+/g, '_').slice(0, 70) || 'Nexanasikh';
-    const direction = resolveDirection(note.content || '', settings.writingDirection);
+    const direction = resolveDirection(withoutHighlightTags(note.content || ''), settings.writingDirection);
 
     if (format === 'docx') {
       await api.export.docx({
@@ -478,7 +479,7 @@ function Shell({
             customCSS: current.settings.customCSS || null,
             palette: PAPER_PALETTE,
             mode: 'light',
-            direction: resolveDirection(note.content || '', current.settings.writingDirection),
+            direction: resolveDirection(withoutHighlightTags(note.content || ''), current.settings.writingDirection),
             numerals: current.settings.numerals || 'western',
             fontEmbed: embed,
             forExport: true,

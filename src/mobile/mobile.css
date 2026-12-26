@@ -81,6 +81,8 @@ button.phone-setting { width: 100%; text-align: left; color: var(--accent-strong
 label.phone-setting:has(.phone-file) { color: var(--accent-strong); }
 .phone-setting:has(.phone-file:focus-visible) { outline: 2px solid var(--accent); }
 .phone-setting .phone-file { position: absolute; opacity: 0; width: 1px; min-height: 0; height: 1px; }
+.phone-setting small { display: block; margin-top: 2px; font-size: 13px; color: var(--text-muted); }
+button.phone-setting { padding: 8px 0; }
 .phone-message { margin: 14px 0 0; font-size: 14px; line-height: 1.5; color: var(--text-muted); }
 .phone-message[role="status"] { color: var(--text); font-weight: 600; }
 .phone-credits { flex: 1; margin: 0; overflow-y: auto; padding: 0 16px 24px; white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.5 -apple-system, sans-serif; user-select: text; }

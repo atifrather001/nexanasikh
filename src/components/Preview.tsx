@@ -3,6 +3,7 @@ import type { Note } from '../types';
 import { buildPreviewHtml } from '../lib/htmlDoc';
 import { buildPalette, resolveColorMode } from '../lib/themes';
 import { resolveDirection } from '../lib/direction';
+import { withoutHighlightTags } from '../lib/highlight';
 
 interface PreviewProps {
   visible: boolean;
@@ -21,7 +22,7 @@ function Preview({ visible, note, settings, theme }: PreviewProps) {
     }
     const mode = resolveColorMode(settings.appearance);
     const palette = buildPalette(theme, mode);
-    const direction = resolveDirection(note.content || '', settings.writingDirection);
+    const direction = resolveDirection(withoutHighlightTags(note.content || ''), settings.writingDirection);
     const doc = buildPreviewHtml({
       title: note.title || 'Untitled',
       markdown: note.content || '',
