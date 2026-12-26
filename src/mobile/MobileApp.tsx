@@ -26,7 +26,8 @@ import { StoreProvider, useStore } from '../store/StoreProvider';
 import { FONTS } from '../lib/fonts';
 import { applyTheme, resolveColorMode, THEMES } from '../lib/themes';
 import { loadUrduEngine, normalizeKey, TRANSLIT_TARGETS } from '../lib/transliterate';
-import { library, readLanguageFiles, settingsStore } from './device';
+import { makeBackup, readBackup } from './backup';
+import { isNative, library, readLanguageFiles, saveFile, settingsStore, shouldInstall } from './device';
 import { newId } from './noteFile';
 
 const WELCOME = [
@@ -39,7 +40,9 @@ const WELCOME = [
   '- **Delete** straight afterwards brings back what you typed',
   '- The **اردو** button below switches to plain English',
   '',
-  'Your notes stay on this iPhone. You can also find them in the Files app, under Nexanasikh.',
+  isNative
+    ? 'Your notes stay on this iPhone. You can also find them in the Files app, under Nexanasikh.'
+    : 'Your notes stay in this app on this device. Save a backup from Settings now and then.',
 ].join('\n');
 
 const UNTITLED = 'Untitled';
@@ -103,7 +106,17 @@ function Shell() {
   }, []);
 
   useLayoutEffect(() => {
-    const apply = () => applyTheme(settings.theme, resolveColorMode(settings.appearance));
+    const apply = () => {
+      applyTheme(settings.theme, resolveColorMode(settings.appearance));
+      // The strip behind the clock takes the page's colour.
+      let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+      if (!meta) {
+        meta = document.createElement('meta');
+        meta.name = 'theme-color';
+        document.head.append(meta);
+      }
+      meta.content = getComputedStyle(document.documentElement).getPropertyValue('--editor-bg').trim();
+    };
     apply();
     const dark = window.matchMedia('(prefers-color-scheme: dark)');
     dark.addEventListener('change', apply);
@@ -177,6 +190,16 @@ function Shell() {
     void save(next);
   };
 
+  const restore = async (file: File): Promise<string> => {
+    const notes = readBackup(await file.text(), storeRef.current.notes);
+    for (const note of notes) {
+      await library.save(note);
+      storeRef.current.upsertNote(note);
+    }
+    if (notes.length === 0) return 'Everything in this backup is already here.';
+    return `Restored ${notes.length} ${notes.length === 1 ? 'note' : 'notes'}.`;
+  };
+
   const learn = useCallback((target: TranslitTarget, word: string, candidate: string) => {
     const s = storeRef.current;
     const learned = s.settings.learnedTransliterations;
@@ -243,6 +266,8 @@ function Shell() {
         <SettingsSheet
           settings={settings}
           onChange={(patch) => void store.setSettings(patch)}
+          onBackup={() => saveFile(`Nexanasikh backup ${new Date().toLocaleDateString('en-CA')}.json`, makeBackup(store.notes))}
+          onRestore={restore}
           onClose={() => setSettingsOpen(false)}
         />
       )}
@@ -277,6 +302,11 @@ function NoteList({ notes, loading, onOpen, onCreate, onSetDeleted, onSettings }
         <button className="phone-text" onClick={() => setTrash(!trash)}>{trash ? 'Notes' : 'Trash'}</button>
         <button className="phone-btn" aria-label="Settings" onClick={onSettings}><SettingsIcon /></button>
       </header>
+      {shouldInstall && (
+        <p className="phone-install">
+          Before you write, open Safari's menu, tap <b>Share</b>, then <b>Add to Home Screen</b>. Safari can clear notes kept in a web page.
+        </p>
+      )}
       <label className="phone-search">
         <Search size={17} />
         <input dir="auto" value={query} placeholder="Search notes" onChange={(e) => setQuery(e.target.value)} />
@@ -352,11 +382,45 @@ function FormatBar({ editorRef, settings, onSettings }: {
   );
 }
 
-function SettingsSheet({ settings, onChange, onClose }: {
+function SettingsSheet({ settings, onChange, onBackup, onRestore, onClose }: {
   settings: Settings;
   onChange: (patch: Partial<Settings>) => void;
+  onBackup: () => Promise<void>;
+  onRestore: (file: File) => Promise<string>;
   onClose: () => void;
 }) {
+  const [message, setMessage] = useState('');
+  const [credits, setCredits] = useState('');
+  const attempt = async (work: () => Promise<string>) => {
+    try {
+      setMessage(await work());
+    } catch (error) {
+      // Closing the share sheet is not a failure.
+      if ((error as Error)?.name !== 'AbortError') setMessage(error instanceof Error ? error.message : String(error));
+    }
+  };
+  const showCredits = () => attempt(async () => {
+    const texts = await Promise.all(
+      ['licenses/THIRD-PARTY-NOTICES.md', 'language/NOTICE.md', 'licenses/OFL-1.1.txt', 'language/LGPL-2.1.txt'].map(async (path) => {
+        const response = await fetch(`./${path}`);
+        if (!response.ok) throw new Error('The credits could not be opened.');
+        return response.text();
+      }),
+    );
+    setCredits(texts.join('\n\n\n'));
+    return '';
+  });
+  if (credits) {
+    return (
+      <div className="phone-sheet" role="dialog" aria-label="Credits and licences">
+        <header className="phone-bar">
+          <h1>Credits</h1>
+          <button className="phone-text" onClick={() => setCredits('')}>Back</button>
+        </header>
+        <pre className="phone-credits">{credits}</pre>
+      </div>
+    );
+  }
   const choice = <T extends string>(label: string, value: T, options: [T, string][], set: (value: T) => void) => (
     <label className="phone-setting">
       <span>{label}</span>
@@ -388,6 +452,27 @@ function SettingsSheet({ settings, onChange, onClose }: {
         {choice('Appearance', settings.appearance, [['system', 'Same as iPhone'], ['light', 'Light'], ['dark', 'Dark']],
           (appearance) => onChange({ appearance }))}
         {choice('Colour', settings.theme, THEMES.map((t) => [t.id, t.name]), (theme) => onChange({ theme }))}
+        {!isNative && (
+          <>
+            <button className="phone-setting" onClick={() => void attempt(async () => { await onBackup(); return ''; })}>
+              Save a backup of all notes
+            </button>
+            <label className="phone-setting">
+              Restore from a backup
+              <input
+                className="phone-file" type="file" accept=".json,application/json"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  if (file) void attempt(() => onRestore(file));
+                }}
+              />
+            </label>
+          </>
+        )}
+        <button className="phone-setting" onClick={() => void showCredits()}>Credits and licences</button>
+        {message && <p className="phone-message" role="status">{message}</p>}
+        <p className="phone-message">Your notes are kept only on this device. Nothing you write is sent anywhere.</p>
       </div>
     </div>
   );

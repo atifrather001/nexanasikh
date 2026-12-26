@@ -10,6 +10,7 @@
  *   build/icon.ico       Windows multi-resolution icon
  *   public/icon.png      About dialog icon (1024)
  *   public/icon-256.png  About dialog icon preview (256)
+ *   src/mobile/web/*.png  web app icons (via sips, macOS only)
  *   ios/…/Assets.xcassets  iPhone icon and launch image (via sips, macOS only)
  */
 import { Resvg } from '@resvg/resvg-js';
@@ -94,7 +95,7 @@ function writeIosImages() {
     .replace('viewBox="0 0 1024 1024"', 'viewBox="-2560 -2560 6144 6144"')
     .replace(plate, `<rect x="-2560" y="-2560" width="6144" height="6144" fill="#23281b"/>${plate}`);
   const opaque = (file, size, svg) => {
-    const out = path.join(assets, file);
+    const out = path.resolve(assets, file);
     fs.writeFileSync(out, renderIcon(size, svg));
     const flat = `${out}.jpg`;
     execFileSync('sips', ['-s', 'format', 'jpeg', '-s', 'formatOptions', '100', out, '--out', flat], { stdio: 'ignore' });
@@ -105,7 +106,11 @@ function writeIosImages() {
   for (const name of ['splash-2732x2732.png', 'splash-2732x2732-1.png', 'splash-2732x2732-2.png']) {
     opaque(`Splash.imageset/${name}`, 2732, splash);
   }
-  console.log('wrote iPhone icon and launch image');
+  const web = path.join(root, 'src/mobile/web');
+  opaque(path.join(web, 'apple-touch-icon.png'), 180, icon);
+  opaque(path.join(web, 'icon-192.png'), 192, icon);
+  opaque(path.join(web, 'icon-512.png'), 512, icon);
+  console.log('wrote iPhone and web app icons and launch image');
 }
 
 function main() {

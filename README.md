@@ -185,6 +185,10 @@ npx cap open ios     # open Xcode, then choose a simulator or iPhone and Run
 Notes are saved as the same Markdown files the desktop app uses, and appear in
 the Files app under Nexanasikh. Sync, exports and custom fonts are desktop only.
 
+### Web app
+
+`npm run build:web` writes the same phone app to `dist-web/` as a website that can be added to the Home Screen and opens offline. Notes stay in the browser on that device; Settings has a backup and restore. `npm run build:preview` writes a version for a private preview page, without offline use.
+
 ## Testing
 
 ```bash

@@ -1,6 +1,7 @@
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
 import type { Note } from '../src/types';
+import { makeBackup, readBackup } from '../src/mobile/backup';
 import { NoteLibrary, type NoteFiles } from '../src/mobile/library';
 import { filenameMatchesTitle, parseNote, sanitizeTitle, serializeNote } from '../src/mobile/noteFile';
 
@@ -78,5 +79,23 @@ describe('phone library', () => {
     const { files } = memory({ 'a.md': serializeNote(note()), 'a 2.md': serializeNote(note()) });
     const notes = await new NoteLibrary(files).list();
     expect(new Set(notes.map((n) => n.id)).size).toBe(2);
+  });
+});
+
+describe('phone backup', () => {
+  const later = '2026-12-27T00:00:00.000Z';
+  it('brings back missing and older notes, and leaves newer ones alone', () => {
+    const backup = makeBackup([note(), note({ id: 'b2', updated: later }), note({ id: 'c3', deleted: true, deletedAt: time })]);
+    expect(readBackup(backup, []).map((n) => n.id)).toEqual(['a1', 'b2', 'c3']);
+    expect(readBackup(backup, [])[0]).toEqual(note());
+    const here = [note({ updated: later, content: 'newer' }), note({ id: 'b2' }), note({ id: 'c3' })];
+    expect(readBackup(backup, here).map((n) => n.id)).toEqual(['b2']);
+  });
+
+  it('refuses other files and skips damaged notes', () => {
+    expect(() => readBackup('hello', [])).toThrow('not a Nexanasikh backup');
+    expect(() => readBackup('{"notes":[]}', [])).toThrow('not a Nexanasikh backup');
+    expect(readBackup(JSON.stringify({ app: 'Nexanasikh', notes: [null, { id: '../x', content: '' }, { id: 'ok', content: 'hi' }] }), []))
+      .toEqual([note({ id: 'ok', title: 'Untitled', content: 'hi', created: new Date(0).toISOString(), updated: new Date(0).toISOString() })]);
   });
 });

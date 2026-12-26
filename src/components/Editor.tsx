@@ -720,7 +720,8 @@ const Editor = forwardRef<EditorApi, EditorProps>(
               position: 'fixed',
               left: Math.min(suggestion.left, Math.max(12, window.innerWidth - 300)),
               top: Math.min(suggestion.top, Math.max(12, window.innerHeight - 260)),
-            }}
+              '--word-bottom': `${suggestion.top}px`,
+            } as React.CSSProperties}
           >
             <div className="translit-title">
               {targetInfo ? `${targetInfo.label} (${targetInfo.short})` : 'Transliteration'} · {suggestion.word}

@@ -4,14 +4,22 @@ import { Keyboard } from '@capacitor/keyboard';
 import { Preferences } from '@capacitor/preferences';
 import type { Settings } from '../types';
 import type { LanguageFiles } from '../lib/urduEngine';
-import { NoteLibrary } from './library';
+import { NoteLibrary, type NoteFiles } from './library';
 
 declare const __LANGUAGE_FILES__: string[];
 
 const directory = Directory.Documents;
 const encoding = Encoding.UTF8;
 
-export const library = new NoteLibrary({
+/** False in a web browser, where notes live in the browser's own storage. */
+export const isNative = Capacitor.isNativePlatform();
+/** Inside another page, such as the private preview. */
+export const isEmbedded = !isNative && window.self !== window.top;
+const isApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+/** Safari can clear a website's notes; a Home Screen app keeps them, in its own storage. */
+export const shouldInstall = !isNative && !isEmbedded && isApple && !window.matchMedia('(display-mode: standalone)').matches;
+
+const deviceFiles: NoteFiles = {
   list: async () => {
     const { files } = await Filesystem.readdir({ path: '', directory });
     return files.filter((f) => f.type === 'file').map(({ name, mtime }) => ({ name, mtime: mtime || Date.now() }));
@@ -20,14 +28,16 @@ export const library = new NoteLibrary({
   write: async (path, data) => void (await Filesystem.writeFile({ path, data, directory, encoding })),
   rename: (from, to) => Filesystem.rename({ from, to, directory, toDirectory: directory }),
   remove: (path) => Filesystem.deleteFile({ path, directory }),
-});
+};
+
+export const library = new NoteLibrary(deviceFiles);
 
 const PHONE_DEFAULTS: Partial<Settings> = { appearance: 'system', responsiveTextSizing: false };
 
 export const settingsStore = {
   get: async (): Promise<Partial<Settings>> => {
-    const { value } = await Preferences.get({ key: 'settings' });
     try {
+      const { value } = await Preferences.get({ key: 'settings' });
       return { ...PHONE_DEFAULTS, ...(value ? JSON.parse(value) : {}) };
     } catch {
       return PHONE_DEFAULTS;
@@ -52,12 +62,59 @@ export async function readLanguageFiles(): Promise<LanguageFiles> {
       const text = zipped
         ? await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))).text()
         : new TextDecoder().decode(data);
-      return [name.replace(/\.gz$/, ''), text];
+      return [name.replace(/\.gz$|(?<=\.(?:tsv|json|dic))\.txt$/, ''), text];
     }),
   );
   return Object.fromEntries(files);
 }
 
-export function prepareKeyboard(): void {
-  if (Capacitor.getPlatform() === 'ios') void Keyboard.setAccessoryBarVisible({ isVisible: false });
+/** Hand a file to the person: the share sheet on a phone, a download elsewhere. */
+export async function saveFile(name: string, text: string): Promise<void> {
+  if (isEmbedded) {
+    const downloads = await (window as any).claude?.use?.('downloads');
+    if (!downloads) throw new Error('Saving a file is not available in this preview.');
+    await downloads.save({ filename: name, data: text });
+    return;
+  }
+  const file = new File([text], name, { type: 'application/json' });
+  if (navigator.maxTouchPoints > 0 && navigator.canShare?.({ files: [file] })) {
+    await navigator.share({ files: [file] });
+    return;
+  }
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(file);
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+}
+
+/** The iPhone app shrinks above the keyboard by itself; a web page has to follow it. */
+function followKeyboard(): void {
+  const view = window.visualViewport;
+  if (!view) return;
+  const root = document.documentElement;
+  const update = () => {
+    root.style.setProperty('--view-height', `${view.height}px`);
+    root.style.setProperty('--view-top', `${view.offsetTop}px`);
+    root.classList.toggle('keyboard-open', window.innerHeight - view.height > 120);
+  };
+  view.addEventListener('resize', update);
+  view.addEventListener('scroll', update);
+  update();
+}
+
+export function prepareDevice(): void {
+  if (isNative) {
+    if (Capacitor.getPlatform() === 'ios') void Keyboard.setAccessoryBarVisible({ isVisible: false });
+    return;
+  }
+  if (isEmbedded) {
+    document.documentElement.classList.add('embedded');
+    return;
+  }
+  followKeyboard();
+  void navigator.storage?.persist?.().catch(() => {});
+  if (import.meta.env.PROD) {
+    navigator.serviceWorker?.register('./sw.js').catch((error) => console.error('Offline use is not available', error));
+  }
 }

@@ -1,6 +1,11 @@
 /* The phone's own layout. Colours and the editor's look come from theme.css. */
+:root { --safe-bottom: env(safe-area-inset-bottom); }
+.keyboard-open { --safe-bottom: 0px; }
 .phone {
-  height: 100%;
+  /* In a browser, the part of the page above the keyboard. The transform keeps
+     fixed parts inside it. */
+  height: var(--view-height, 100%);
+  transform: translateY(var(--view-top, 0));
   display: flex;
   flex-direction: column;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
@@ -23,7 +28,7 @@
   border-radius: 11px; background: var(--bg-elev-2); color: var(--text-muted);
 }
 .phone-search input { flex: 1; min-width: 0; height: 40px; border: 0; outline: 0; background: none; color: var(--text); font-size: 16px; }
-.phone-notes { flex: 1; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 0 8px calc(96px + env(safe-area-inset-bottom)) 16px; }
+.phone-notes { flex: 1; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 0 8px calc(96px + var(--safe-bottom)) 16px; }
 .phone-notes li { display: flex; align-items: center; border-bottom: 1px solid var(--border); }
 .phone-note { flex: 1; min-width: 0; min-height: 64px; display: flex; flex-direction: column; justify-content: center; gap: 3px; text-align: left; }
 .phone-note strong { width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; font-weight: 600; line-height: 1.5; }
@@ -32,7 +37,7 @@
 .phone-note span { font-size: 13px; color: var(--text-muted); }
 .phone-notes .phone-empty { padding: 48px 16px; border: 0; justify-content: center; color: var(--text-muted); }
 .phone-new {
-  position: fixed; right: 20px; bottom: calc(20px + env(safe-area-inset-bottom));
+  position: absolute; right: 20px; bottom: calc(20px + var(--safe-bottom));
   width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center;
   background: var(--accent); color: var(--accent-contrast); box-shadow: var(--shadow-soft);
 }
@@ -46,8 +51,8 @@
 .phone .editor-wrapper .cm-activeLine { background: none; }
 
 .phone-tools {
-  display: flex; align-items: center; height: calc(48px + env(safe-area-inset-bottom));
-  padding: 0 4px env(safe-area-inset-bottom);
+  display: flex; align-items: center; height: calc(48px + var(--safe-bottom));
+  padding: 0 4px var(--safe-bottom);
   border-top: 1px solid var(--border); background: var(--bg-elev);
 }
 .phone-formats { flex: 1; min-width: 0; display: flex; overflow-x: auto; scrollbar-width: none; }
@@ -57,15 +62,32 @@
 /* While a word is typed, its suggestions take the toolbar's place. */
 .phone .translit-popover {
   left: 0 !important; right: 0; top: auto !important; bottom: 0;
-  max-width: none; height: calc(49px + env(safe-area-inset-bottom)); padding: 0 6px env(safe-area-inset-bottom);
+  max-width: none; height: calc(49px + var(--safe-bottom)); padding: 0 6px var(--safe-bottom);
   display: flex; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none; direction: rtl;
   border: 0; border-top: 1px solid var(--border); border-radius: 0; box-shadow: none;
 }
 .phone .translit-title, .phone .translit-footer, .phone .translit-hint { display: none; }
 .phone .translit-option { flex: 1 0 auto; width: auto; min-width: 64px; height: 40px; padding: 0 14px; justify-content: center; font-size: 19px; }
 
-.phone-sheet { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top); background: var(--bg); }
+.phone-sheet { position: absolute; inset: 0; z-index: 50; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top); background: var(--bg); }
 .phone .phone-text { min-height: 44px; padding: 0 12px; color: var(--accent-strong); font-size: 17px; font-weight: 600; }
-.phone-settings { flex: 1; overflow-y: auto; padding: 0 16px env(safe-area-inset-bottom); }
+.phone-settings { flex: 1; overflow-y: auto; padding: 0 16px var(--safe-bottom); }
 .phone-setting { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 54px; border-bottom: 1px solid var(--border); font-size: 16px; }
 .phone-setting select, .phone-setting input { max-width: 52%; min-height: 36px; border: 0; background: none; color: var(--accent-strong); font-size: 16px; text-align: right; accent-color: var(--accent); }
+button.phone-setting { width: 100%; text-align: left; color: var(--accent-strong); }
+label.phone-setting:has(.phone-file) { color: var(--accent-strong); }
+.phone-setting:has(.phone-file:focus-visible) { outline: 2px solid var(--accent); }
+.phone-setting .phone-file { position: absolute; opacity: 0; width: 1px; min-height: 0; height: 1px; }
+.phone-message { margin: 14px 0 0; font-size: 14px; line-height: 1.5; color: var(--text-muted); }
+.phone-message[role="status"] { color: var(--text); font-weight: 600; }
+.phone-credits { flex: 1; margin: 0; overflow-y: auto; padding: 0 16px 24px; white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.5 -apple-system, sans-serif; user-select: text; }
+.phone-install { margin: 0 16px 10px; padding: 10px 12px; border-radius: 11px; background: var(--accent-soft-2); font-size: 14px; line-height: 1.45; }
+
+/* Inside another page the keyboard's size is unknown and can cover the bottom,
+   so the tools go under the title and suggestions under the word. */
+.embedded .phone-tools { order: 1; height: 48px; padding-bottom: 0; border: solid var(--border); border-width: 1px 0; }
+.embedded .phone-page { order: 2; }
+.embedded .phone .translit-popover {
+  top: var(--word-bottom) !important; bottom: auto; height: 48px; padding-bottom: 0;
+  border-bottom: 1px solid var(--border); box-shadow: var(--shadow-soft);
+}
