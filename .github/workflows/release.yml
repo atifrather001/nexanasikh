@@ -1,14 +1,15 @@
 name: Build Nexanasikh
 
-# Temporary, on this branch only: builds 1.2.0 on Windows, installs it over
-# 1.1.0 and tests the installed app. Publishes nothing.
+# Temporary, on this branch only: installs the 1.2.0 Windows build over 1.1.0
+# and tests the installed app. Publishes nothing.
 on:
   workflow_dispatch:
 
 jobs:
   windows:
     runs-on: windows-2022
-    timeout-minutes: 20
+    timeout-minutes: 15
+    permissions: { contents: read, actions: read }
     steps:
       - uses: actions/checkout@v4
         with: { path: checks }
@@ -18,30 +19,26 @@ jobs:
         with: { node-version: 26 }
       - run: npm ci
         working-directory: app
-      - run: npm test
-        working-directory: app
-      - run: npm run dist:win
-        working-directory: app
-      - uses: actions/upload-artifact@v4
+      - uses: actions/download-artifact@v4
         with:
           name: Nexanasikh-Windows-x64
-          path: app/release/*Windows-x64.exe
-          retention-days: 30
+          path: new
+          run-id: 51913920632
+          github-token: ${{ github.token }}
       - name: Install 1.1.0, then 1.2.0 over it
         shell: pwsh
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           gh release download v1.1.0 -R atifrather001/nexanasikh -p '*Windows-x64.exe' -D old
-          foreach ($f in 'old/Nexanasikh-1.1.0-Windows-x64.exe','app/release/Nexanasikh-1.2.0-Windows-x64.exe') {
+          foreach ($f in 'old/Nexanasikh-1.1.0-Windows-x64.exe','new/Nexanasikh-1.2.0-Windows-x64.exe') {
             $p = Start-Process (Resolve-Path $f) -ArgumentList '/S' -PassThru -Wait
             if ($p.ExitCode -ne 0) { throw "$f exited with $($p.ExitCode)" }
           }
           $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter Nexanasikh.exe | Select-Object -First 1
           if (-not $exe) { throw 'not installed' }
-          $exe.VersionInfo | Format-List FileVersion, ProductVersion
           "EXE=$($exe.FullName)" >> $env:GITHUB_ENV
-          Get-FileHash app/release/*.exe
-      - run: node checks/tests/release/installed.mjs "$EXE" app 1.2.0
+          (Get-FileHash new/*.exe).Hash
+      - run: node checks/tests/installed/installed.mjs "$EXE" app 1.2.0
         shell: bash
       - uses: actions/upload-artifact@v4
         if: always()
