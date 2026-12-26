@@ -31,6 +31,7 @@
     "dev:mobile": "vite --config vite.mobile.config.ts --open /mobile.html",
     "build:mobile": "tsc --noEmit && vite build --config vite.mobile.config.ts",
     "build:web": "tsc --noEmit && vite build --config vite.mobile.config.ts --mode web",
+    "publish:web": "npm run build:web && node -e \"const fs=require('fs');fs.rmSync('docs/app',{recursive:true,force:true});fs.cpSync('dist-web','docs/app',{recursive:true})\"",
     "build:preview": "tsc --noEmit && vite build --config vite.mobile.config.ts --mode preview",
     "ios": "npm run build:mobile && cap sync ios",
     "test": "vitest run",

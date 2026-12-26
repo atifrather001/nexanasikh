@@ -1,45 +1,85 @@
 name: Build Nexanasikh
 
-# Temporary, on this branch only: installs the 1.2.0 Windows build over 1.1.0
-# and tests the installed app. Publishes nothing.
 on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  release:
+    types: [created]
   workflow_dispatch:
 
+env:
+  VITE_CONFIG_NATIVE_IGNORE_WARNING: true
+  CI: "false"
+
 jobs:
-  windows:
-    runs-on: windows-2022
-    timeout-minutes: 15
-    permissions: { contents: read, actions: read }
+  build-mac:
+    name: macOS (Apple Silicon arm64)
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
-        with: { path: checks }
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: 'npm'
+      - name: Install dependencies
+        run: npm ci
+      - name: Type check
+        run: npx tsc --noEmit
+      - name: Run tests
+        run: npm test
+      - name: Build + package macOS arm64
+        run: npm run dist:mac
+      - name: Upload macOS artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nexanasikh-macOS-arm64
+          path: release/*macOS-arm64*
+          retention-days: 30
+
+  build-win:
+    name: Windows 11 (x64)
+    runs-on: windows-2022
+    steps:
       - uses: actions/checkout@v4
-        with: { ref: f0ab7da5f6c1e43aab7239f79824ef35a3afbe6d, path: app }
-      - uses: actions/setup-node@v4
-        with: { node-version: 26 }
-      - run: npm ci
-        working-directory: app
-      - uses: actions/download-artifact@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: 'npm'
+      - name: Install dependencies
+        run: npm ci
+      - name: Type check
+        run: npx tsc --noEmit
+      - name: Run tests
+        run: npm test
+      - name: Build + package Windows x64
+        run: npm run dist:win
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
         with:
           name: Nexanasikh-Windows-x64
-          path: new
-          run-id: 51913920632
-          github-token: ${{ github.token }}
-      - name: Install 1.1.0, then 1.2.0 over it
-        shell: pwsh
-        env: { GH_TOKEN: '${{ github.token }}' }
-        run: |
-          gh release download v1.1.0 -R atifrather001/nexanasikh -p '*Windows-x64.exe' -D old
-          foreach ($f in 'old/Nexanasikh-1.1.0-Windows-x64.exe','new/Nexanasikh-1.2.0-Windows-x64.exe') {
-            $p = Start-Process (Resolve-Path $f) -ArgumentList '/S' -PassThru -Wait
-            if ($p.ExitCode -ne 0) { throw "$f exited with $($p.ExitCode)" }
-          }
-          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter Nexanasikh.exe | Select-Object -First 1
-          if (-not $exe) { throw 'not installed' }
-          "EXE=$($exe.FullName)" >> $env:GITHUB_ENV
-          (Get-FileHash new/*.exe).Hash
-      - run: node checks/tests/installed/installed.mjs "$EXE" app 1.2.0
-        shell: bash
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: windows-test-screens, path: app/tests/output, if-no-files-found: ignore }
+          path: release/*Windows-x64*
+          retention-days: 30
+
+  release-publish:
+    name: Publish GitHub Release
+    needs: [build-mac, build-win]
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'release'
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-artifacts
+          merge-multiple: true
+      - name: Publish release assets
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-artifacts/*
+          generate_release_notes: true
+          tag_name: ${{ github.ref_name }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
