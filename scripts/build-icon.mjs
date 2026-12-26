@@ -10,6 +10,7 @@
  *   build/icon.ico       Windows multi-resolution icon
  *   public/icon.png      About dialog icon (1024)
  *   public/icon-256.png  About dialog icon preview (256)
+ *   ios/…/Assets.xcassets  iPhone icon and launch image (via sips, macOS only)
  */
 import { Resvg } from '@resvg/resvg-js';
 import fs from 'node:fs';
@@ -52,8 +53,8 @@ export const ICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="1024" he
 
 const fontFiles = [path.join(root, 'public/fonts/amiri-bold.ttf')];
 
-export function renderIcon(size) {
-  const resvg = new Resvg(ICON_SVG, {
+export function renderIcon(size, svg = ICON_SVG) {
+  const resvg = new Resvg(svg, {
     fitTo: { mode: 'width', value: size },
     font: { fontFiles, loadSystemFonts: false, defaultFontFamily: 'Amiri' },
   });
@@ -82,6 +83,29 @@ function writeIco(pngs) {
     entries.push(entry);
   }
   return Buffer.concat([header, ...entries, ...pngs.map((p) => p.data)]);
+}
+
+/** iOS rounds the corners itself and wants images without transparency. */
+function writeIosImages() {
+  const assets = path.join(root, 'ios/App/App/Assets.xcassets');
+  const plate = '<rect x="32" y="32" width="960" height="960" rx="216" fill="url(#bg)"/>';
+  const icon = ICON_SVG.replace(plate, '<rect width="1024" height="1024" fill="url(#bg)"/>');
+  const splash = ICON_SVG
+    .replace('viewBox="0 0 1024 1024"', 'viewBox="-2560 -2560 6144 6144"')
+    .replace(plate, `<rect x="-2560" y="-2560" width="6144" height="6144" fill="#23281b"/>${plate}`);
+  const opaque = (file, size, svg) => {
+    const out = path.join(assets, file);
+    fs.writeFileSync(out, renderIcon(size, svg));
+    const flat = `${out}.jpg`;
+    execFileSync('sips', ['-s', 'format', 'jpeg', '-s', 'formatOptions', '100', out, '--out', flat], { stdio: 'ignore' });
+    execFileSync('sips', ['-s', 'format', 'png', flat, '--out', out], { stdio: 'ignore' });
+    fs.rmSync(flat);
+  };
+  opaque('AppIcon.appiconset/AppIcon-512@2x.png', 1024, icon);
+  for (const name of ['splash-2732x2732.png', 'splash-2732x2732-1.png', 'splash-2732x2732-2.png']) {
+    opaque(`Splash.imageset/${name}`, 2732, splash);
+  }
+  console.log('wrote iPhone icon and launch image');
 }
 
 function main() {
@@ -124,6 +148,7 @@ function main() {
     execFileSync('iconutil', ['-c', 'icns', iconset, '-o', path.join(buildDir, 'icon.icns')]);
     fs.rmSync(iconset, { recursive: true, force: true });
     console.log('wrote build/icon.icns');
+    writeIosImages();
   } else {
     console.log('skipping icon.icns (not macOS); committed build/icon.icns is used');
   }

@@ -64,6 +64,8 @@ interface EditorProps {
   onChange: (content: string, title?: string) => void;
   onDirectionChange?: (direction: 'ltr' | 'rtl') => void;
   onLearnTransliteration?: (target: TranslitTarget, word: string, candidate: string) => void;
+  /** Phone keyboards can insert text, such as a swiped word, without a key press. */
+  softKeyboard?: boolean;
 }
 
 interface Suggestion {
@@ -177,7 +179,7 @@ function getWordAtCursor(view: EditorView, pastMarks = false): WordContext | nul
 }
 
 const Editor = forwardRef<EditorApi, EditorProps>(
-  ({ note, settings, onChange, onDirectionChange, onLearnTransliteration }, ref) => {
+  ({ note, settings, onChange, onDirectionChange, onLearnTransliteration, softKeyboard = false }, ref) => {
     const containerRef = useRef<HTMLDivElement | null>(null);
     const viewRef = useRef<EditorView | null>(null);
     const onChangeRef = useRef(onChange);
@@ -514,7 +516,7 @@ const Editor = forwardRef<EditorApi, EditorProps>(
         keymap.of([
           {
             key: 'Space',
-            run: (view) => commitWord(view, ' '),
+            run: (view) => !softKeyboard && commitWord(view, ' '),
           },
           {
             // Straight after a conversion, bring back what was typed.
@@ -610,14 +612,25 @@ const Editor = forwardRef<EditorApi, EditorProps>(
           syntaxHighlighting(highlightStyle),
           diacriticPlugin,
           translitKeymap,
+          softKeyboard ? EditorView.inputHandler.of((view, from, to, text) => {
+            if (from !== to || from !== view.state.selection.main.head || !/^[ \u00a0]/.test(text)) return false;
+            if (!commitWord(view, ` ${text.slice(1)}`)) return false;
+            if (text.length > 1) {
+              // A swiped word came with the space: Backspace belongs to it now.
+              convertedRef.current = null;
+              computeSuggestion(view);
+            }
+            return true;
+          }) : [],
           EditorView.updateListener.of((update) => {
             if (update.docChanged && !ignoreRef.current) {
               onChangeRef.current(update.state.doc.toString());
             }
             // Suggest while typing, not when the cursor merely moves past a word.
             if (update.docChanged) {
-              if (!ignoreRef.current) computeSuggestion(update.view);
+              // First, as computeSuggestion measures where the cursor is.
               applyDirection(update.view);
+              if (!ignoreRef.current) computeSuggestion(update.view);
             } else if (update.selectionSet && suggestionRef.current) updateSuggestion(null);
           }),
         ],

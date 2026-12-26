@@ -1,0 +1,13 @@
+{
+  "appId": "com.nexasecure.nexanasikh",
+  "appName": "Nexanasikh",
+  "webDir": "dist-mobile",
+  "ios": {
+    "contentInset": "never"
+  },
+  "plugins": {
+    "Keyboard": {
+      "resize": "native"
+    }
+  }
+}

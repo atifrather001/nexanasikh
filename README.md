@@ -170,6 +170,21 @@ The app opens with an empty local library at
 small YAML front-matter header, so they sync with any folder-based cloud
 provider and are easy to back up by hand.
 
+### iPhone app
+
+The iPhone app is in `src/mobile/`. It reuses the editor, preview and Roman Urdu
+engine, and Capacitor wraps it in the Xcode project in `ios/`. It needs Xcode 27
+and Node 24 or newer.
+
+```bash
+npm run dev:mobile   # try it in a browser, at phone size
+npm run ios          # build it and copy it into the Xcode project
+npx cap open ios     # open Xcode, then choose a simulator or iPhone and Run
+```
+
+Notes are saved as the same Markdown files the desktop app uses, and appear in
+the Files app under Nexanasikh. Sync, exports and custom fonts are desktop only.
+
 ## Testing
 
 ```bash
