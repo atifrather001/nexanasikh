@@ -303,11 +303,13 @@ export function readWord(
 ): WordReading {
   const listed = transliterateWord(word, target, learned, 8);
   if (target !== 'urdu' || !urduEngine) return { candidates: listed, commit: listed.length > 0 };
+  // Some listed words use Arabic kaf and yeh, which look the same as the Urdu ones.
+  const urduLetters = listed.map((text) => text.replace(/ك/g, 'ک').replace(/[يى]/g, 'ی'));
   // Emphasis marks don't separate a word from its neighbours.
   const plain = (text: string) => text.replace(/[*_~=]+/g, '');
   const result = urduEngine.lookupInContext(word, learned, plain(before), plain(after));
   return {
-    candidates: Array.from(new Set([...result.choices, ...listed])).slice(0, 8),
+    candidates: Array.from(new Set([...result.choices, ...urduLetters])).slice(0, 8),
     commit: urduEngine.commits(word, result),
   };
 }
