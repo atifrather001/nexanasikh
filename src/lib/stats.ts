@@ -1,3 +1,5 @@
+import { withoutHighlightTags } from './highlight';
+
 export interface TextStatistics {
   words: number;
   characters: number;
@@ -42,7 +44,8 @@ export function countLines(text: string): number {
   return text.split(/\r\n|\r|\n/).length;
 }
 
-export function computeStatistics(text: string): TextStatistics {
+export function computeStatistics(note: string): TextStatistics {
+  const text = withoutHighlightTags(note);
   return {
     words: countWords(text),
     characters: countCharacters(text),

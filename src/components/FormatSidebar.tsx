@@ -1,5 +1,6 @@
 import React from 'react';
 import type { Note } from '../types';
+import { HIGHLIGHT_COLORS } from '../lib/highlight';
 import {
   Bold,
   Italic,
@@ -141,6 +142,23 @@ function FormatSidebar({
           {btn('Inline code', Code, () => onFormat('format.inlineCode'))}
           {btn('Code block', SquareCode, () => onFormat('format.codeBlock'))}
           {btn('Clear formatting', Eraser, () => onFormat('format.clear'))}
+        </div>
+
+        <div className="highlight-colors" role="group" aria-label="Highlight colour">
+          <span>Highlight</span>
+          {[...HIGHLIGHT_COLORS, 'theme', 'none'].map((color) => {
+            const label = { theme: 'Highlight in the theme colour', none: 'Remove highlight' }[color] ?? `Highlight in ${color}`;
+            return (
+              <button
+                key={color}
+                className={`highlight-color hl-${color}`}
+                title={label}
+                aria-label={label}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => onFormat(`format.highlight.${color}`)}
+              />
+            );
+          })}
         </div>
 
         <div className="setting-toggle" style={{ marginBottom: 8, fontSize: 12 }}>

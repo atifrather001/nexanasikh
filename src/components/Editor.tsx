@@ -33,6 +33,7 @@ import {
   toggleInline,
   toggleList,
 } from '../lib/mdFormat';
+import { setHighlight, withoutHighlightTags, type HighlightColor } from '../lib/highlight';
 import { insertNewlineContinueMarkupCommand } from '@codemirror/lang-markdown';
 import { isLiteral, liveMarkdown, markdownLanguageSupport, setLiveFormatting } from '../lib/liveMarkdown';
 import {
@@ -211,7 +212,7 @@ const Editor = forwardRef<EditorApi, EditorProps>(
 
     const applyDirection = (view: EditorView) => {
       const dir = resolveDirection(
-        view.state.doc.toString(),
+        withoutHighlightTags(view.state.doc.toString()),
         settingsRef.current.writingDirection,
       );
       if (containerRef.current) containerRef.current.dir = dir;
@@ -399,6 +400,12 @@ const Editor = forwardRef<EditorApi, EditorProps>(
         return;
       }
 
+      if (action.startsWith('format.highlight.')) {
+        const color = action.slice('format.highlight.'.length);
+        apply(setHighlight(state, color === 'none' ? null : (color as HighlightColor)));
+        return;
+      }
+
       switch (action) {
         case 'format.bold':
           return apply(toggleInline(state, '**'));
@@ -409,7 +416,7 @@ const Editor = forwardRef<EditorApi, EditorProps>(
         case 'format.strikethrough':
           return apply(toggleInline(state, '~~'));
         case 'format.highlight':
-          return apply(toggleInline(state, '=='));
+          return apply(setHighlight(state, 'theme'));
         case 'format.inlineCode':
           return apply(toggleInline(state, '`'));
         case 'format.clear':

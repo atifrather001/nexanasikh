@@ -4,9 +4,10 @@
  */
 import { markdown } from '@codemirror/lang-markdown';
 import { syntaxTree } from '@codemirror/language';
-import { StateEffect, StateField, type EditorState, type Range } from '@codemirror/state';
+import { EditorState, StateEffect, StateField, type Range } from '@codemirror/state';
 import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from '@codemirror/view';
 import { GFM, type MarkdownConfig } from '@lezer/markdown';
+import { markSpans, type HighlightColor } from './highlight';
 
 const highlightDelimiter = { resolve: 'Highlight', mark: 'HighlightMark' };
 
@@ -87,7 +88,22 @@ class Checkbox extends WidgetType {
   }
 }
 
+/** Stands in for a <mark> tag on the line being edited. */
+class HighlightTag extends WidgetType {
+  toDOM() {
+    const span = document.createElement('span');
+    span.className = 'cm-md-tag';
+    span.textContent = '==';
+    return span;
+  }
+  eq() {
+    return true;
+  }
+}
+
 const hide = Decoration.replace({});
+const highlightTag = Decoration.replace({ widget: new HighlightTag() });
+const colored = (color: HighlightColor) => Decoration.mark({ class: `cm-md-highlight hl-${color}` });
 const bullet = Decoration.replace({ widget: new Bullet() });
 const highlight = Decoration.mark({ class: 'cm-md-highlight' });
 const underline = Decoration.mark({ class: 'cm-md-underline' });
@@ -182,6 +198,13 @@ function decorate(view: EditorView): DecorationSet {
         add(hide, start, start + 3);
         add(hide, end - 4, end);
       }
+      for (const span of markSpans(line.text, line.from)) {
+        if (inside(state, span.from, 1, /^(?:FencedCode|CodeBlock|InlineCode)$/)) continue;
+        const tag = editing(span.from) ? highlightTag : hide;
+        add(colored(span.color), span.from, span.to);
+        add(tag, span.from, span.from + span.open);
+        add(tag, span.to - span.close, span.to);
+      }
     }
   }
   return Decoration.set(out, true);
@@ -206,7 +229,44 @@ const plugin = ViewPlugin.fromClass(
   { decorations: (v) => v.decorations },
 );
 
-export const liveMarkdown = [liveFormatting, plugin];
+/** The cursor steps over a <mark> tag as one character, as it is drawn. */
+const wholeTags = EditorView.atomicRanges.of((view) => {
+  if (!view.state.field(liveFormatting)) return Decoration.none;
+  const { doc, selection } = view.state;
+  const tags: Range<Decoration>[] = [];
+  const lines = new Set(selection.ranges.flatMap((r) => [doc.lineAt(r.from).number, doc.lineAt(r.to).number]));
+  for (const n of [...lines].sort((a, b) => a - b)) {
+    const line = doc.line(n);
+    for (const span of markSpans(line.text, line.from)) {
+      tags.push(hide.range(span.from, span.from + span.open), hide.range(span.to - span.close, span.to));
+    }
+  }
+  return Decoration.set(tags, true);
+});
+
+/** Deleting one tag of a highlight deletes the other, which would show as raw HTML. */
+const pairedTags = EditorState.transactionFilter.of((tr) => {
+  if (!tr.docChanged || !tr.isUserEvent('delete') || !tr.startState.field(liveFormatting)) return tr;
+  const { doc } = tr.startState;
+  const removed: { from: number; to: number }[] = [];
+  tr.changes.iterChangedRanges((from, to) => removed.push({ from, to }));
+  const gone = (from: number, to: number) => removed.some((r) => r.from <= from && r.to >= to);
+  const extra: { from: number; to: number }[] = [];
+  for (const { from, to } of removed) {
+    for (const line of new Set([doc.lineAt(from), doc.lineAt(to)])) {
+      for (const span of markSpans(line.text, line.from)) {
+        const open = { from: span.from, to: span.from + span.open };
+        const close = { from: span.to - span.close, to: span.to };
+        if (gone(open.from, open.to) === gone(close.from, close.to)) continue;
+        const left = gone(open.from, open.to) ? close : open;
+        if (!removed.some((r) => r.from < left.to && r.to > left.from) && !extra.some((e) => e.from === left.from)) extra.push(left);
+      }
+    }
+  }
+  return extra.length ? [tr, { changes: extra }] : tr;
+});
+
+export const liveMarkdown = [liveFormatting, plugin, wholeTags, pairedTags];
 
 /** True inside code, link addresses and tags, where words must stay as typed. */
 export function isLiteral(state: EditorState, pos: number): boolean {

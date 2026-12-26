@@ -77,6 +77,14 @@ async function main() {
     text = await page.locator('.cm-content').innerText();
     assert(text.includes('سلام'), 'Tab accepts salam -> سلام');
 
+    // Highlight colours: the word at the cursor, shown in the editor and preview
+    await page.locator('.highlight-color.hl-pink').click();
+    assert((await page.locator('.cm-md-highlight.hl-pink').innerText()).includes('سلام'), 'pink highlight wraps the word at the cursor');
+    await page.locator('.highlight-color.hl-none').click();
+    assert((await page.locator('.cm-md-highlight.hl-pink').count()) === 0, 'the highlight can be removed');
+    await page.locator('.highlight-color.hl-green').click();
+    await page.waitForTimeout(500);
+
     // 4. Settings gear opens the settings dialog; choosing Sea Blue applies it
     await page.locator('button[aria-label="Settings"]').click();
     await page.waitForSelector('.dialog');

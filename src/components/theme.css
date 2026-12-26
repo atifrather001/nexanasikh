@@ -649,6 +649,17 @@
 .editor-wrapper .cm-md-quote { border-inline-start: 3px solid var(--accent); padding-inline-start: 14px; }
 .editor-wrapper .cm-md-rule { background: linear-gradient(var(--border-strong), var(--border-strong)) center / 100% 1px no-repeat; }
 .editor-wrapper .cm-md-highlight { background: var(--accent-soft-2); border-radius: 3px; }
+.hl-yellow { --hl: rgba(255, 204, 0, 0.45); }
+.hl-green { --hl: rgba(52, 199, 89, 0.36); }
+.hl-blue { --hl: rgba(10, 132, 255, 0.3); }
+.hl-pink { --hl: rgba(255, 45, 125, 0.28); }
+.editor-wrapper .cm-md-highlight[class*="hl-"] { background: var(--hl, var(--accent-soft-2)); }
+.highlight-colors { display: flex; align-items: center; gap: 4px; margin-bottom: 10px; font-size: 12px; }
+.highlight-colors span { flex: 1; }
+.highlight-color { flex: none; width: 20px; height: 20px; padding: 0; border-radius: 50%; border: 1px solid var(--border-strong); background: var(--hl, var(--accent-soft-2)); }
+.highlight-color:hover { border-color: var(--accent-strong); }
+.highlight-color.hl-none { background: linear-gradient(135deg, transparent 46%, var(--danger) 46% 54%, transparent 54%); }
+.editor-wrapper .cm-md-tag { color: var(--text-muted); }
 .editor-wrapper .cm-md-underline { text-decoration: underline; text-underline-offset: 0.25em; }
 .editor-wrapper .cm-md-code,
 .editor-wrapper .cm-md-codeblock { font-family: "Kawkab Mono", ui-monospace, monospace; background: var(--code-bg); }

@@ -172,7 +172,7 @@ export function stripMarkdown(text: string): string {
     .map((line) => line.replace(LINE_PREFIX, ''))
     .join('\n')
     .replace(/!?\[([^\]\n]*)\]\([^)\n]*\)/g, '$1')
-    .replace(/<\/?(?:u|mark|b|i|strong|em|s|del)>/gi, '')
+    .replace(/<\/?(?:u|mark|b|i|strong|em|s|del)(?:\s[^>]*)?>/gi, '')
     .replace(/(\*\*|__|~~|==|`)(?=\S)([^\n]*?\S)\1/g, '$2')
     .replace(/(^|[^\p{L}\p{N}*_])([*_])(?=\S)([^\n]*?\S)\2(?![\p{L}\p{N}])/gmu, '$1$3');
 }

@@ -58,6 +58,9 @@
 .phone-formats { flex: 1; min-width: 0; display: flex; overflow-x: auto; scrollbar-width: none; }
 .phone-lang { flex: 0 0 56px; height: 34px; border-radius: 9px; border: 1px solid var(--border-strong); font-size: 15px; font-weight: 600; }
 .phone-lang[aria-pressed="true"] { background: var(--accent-soft-2); border-color: var(--accent-strong); }
+.phone-colors { flex: 1; display: flex; justify-content: space-evenly; }
+.phone-color { width: 44px; height: 44px; display: grid; place-items: center; }
+.phone-color::before { content: ""; width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--border-strong); background: var(--hl, var(--accent-soft-2)); }
 
 /* While a word is typed, its suggestions take the toolbar's place. */
 .phone .translit-popover {

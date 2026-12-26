@@ -253,6 +253,10 @@ strong { font-weight: 700; }
 em { font-style: italic; }
 del { color: ${faint}; }
 mark { background: ${c('--accent-soft-2', 'rgba(140,106,47,.22)')}; color: inherit; padding: 0 .15em; border-radius: 3px; }
+mark.hl-yellow { background: rgba(255,204,0,.45); }
+mark.hl-green { background: rgba(52,199,89,.36); }
+mark.hl-blue { background: rgba(10,132,255,.3); }
+mark.hl-pink { background: rgba(255,45,125,.28); }
 blockquote {
   margin: 1.5em 0;
   padding-inline-start: 1.1em;

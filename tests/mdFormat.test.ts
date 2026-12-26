@@ -1,6 +1,7 @@
 import { EditorState, type TransactionSpec } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
 import { clearFormatting, insertCodeBlock, insertLink, insertRule, insertTable, toggleHeading, toggleInline, toggleList } from '../src/lib/mdFormat';
+import { setHighlight } from '../src/lib/highlight';
 import { renderMarkdown } from '../src/lib/markdown';
 
 /** `|` marks the cursor, or both ends of the selection. */
@@ -54,5 +55,29 @@ describe('preview', () => {
     expect(html).toContain('☐');
     expect(html).toContain('☑');
     expect(html).toContain('<mark>دو</mark>');
+  });
+});
+
+describe('highlight colours', () => {
+  const pink = (text: string) => `<mark class="hl-pink">${text}</mark>`;
+  it('adds, changes and removes a colour', () => {
+    expect(run('ایک |دو| تین', (s) => setHighlight(s, 'pink'))).toBe(`ایک ${pink('دو')} تین`);
+    expect(run('ایک |دو| تین', (s) => setHighlight(s, 'pink'), 2)).toBe('ایک دو تین');
+    expect(run('ایک |دو| تین', (s) => setHighlight(s, 'theme'), 2)).toBe('ایک دو تین');
+    expect(run('ایک ==د|و== تین', (s) => setHighlight(s, 'pink'))).toBe(`ایک ${pink('دو')} تین`);
+    expect(run('ایک <mark class="hl-pink">د|و</mark> تین', (s) => setHighlight(s, 'theme'))).toBe('ایک ==دو== تین');
+    expect(run('ایک <mark class="hl-pink">د|و</mark> تین', (s) => setHighlight(s, null))).toBe('ایک دو تین');
+    expect(run('ایک |دو| تین', (s) => setHighlight(s, null))).toBe('ایک دو تین');
+  });
+
+  it('replaces highlights inside a longer selection instead of nesting them', () => {
+    expect(run('|ایک ==دو== تین|', (s) => setHighlight(s, 'pink'))).toBe(pink('ایک دو تین'));
+    expect(run('|- ایک\n- ==دو==|', (s) => setHighlight(s, 'pink'))).toBe(`- ${pink('ایک')}\n- ${pink('دو')}`);
+  });
+
+  it('is ready to type into when nothing is selected, and shows in the preview', () => {
+    expect(run('ایک |', (s) => setHighlight(s, 'pink'))).toBe(`ایک ${pink('')}`);
+    expect(renderMarkdown(pink('دو'))).toContain(pink('دو'));
+    expect(run(`|${pink('دو')}|`, clearFormatting)).toBe('دو');
   });
 });

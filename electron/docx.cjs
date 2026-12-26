@@ -24,7 +24,8 @@ function plainText(tokens) {
 }
 
 const STYLE_TAGS = {
-  u: { underline: {} }, mark: { highlight: 'yellow' }, b: { bold: true }, strong: { bold: true },
+  u: { underline: {} }, mark: { highlight: 'yellow' }, 'mark-green': { highlight: 'green' },
+  'mark-blue': { highlight: 'cyan' }, 'mark-pink': { highlight: 'magenta' }, b: { bold: true }, strong: { bold: true },
   i: { italics: true }, em: { italics: true }, s: { strike: true }, del: { strike: true },
 };
 const TOKEN_STYLES = { strong: 'strong', em: 'em', s: 's', mark: 'mark' };
@@ -46,12 +47,12 @@ function inlineRuns(tokens, rtl) {
     }));
   };
   const close = (name) => {
-    const at = active.lastIndexOf(name);
+    const at = active.findLastIndex((item) => item === name || item.startsWith(`${name}-`));
     if (at >= 0) active.splice(at, 1);
   };
   for (const token of tokens) {
     const style = /^(strong|em|s|mark)_(open|close)$/.exec(token.type);
-    const tag = token.type === 'html_inline' ? /^<(\/?)([a-z]+)\s*(\/?)>$/i.exec(token.content.trim()) : null;
+    const tag = token.type === 'html_inline' ? /^<(\/?)([a-z]+)(?:\s+class="hl-([a-z]+)")?\s*(\/?)>$/i.exec(token.content.trim()) : null;
     if (style) {
       if (style[2] === 'open') active.push(TOKEN_STYLES[style[1]]);
       else close(TOKEN_STYLES[style[1]]);
@@ -60,7 +61,7 @@ function inlineRuns(tokens, rtl) {
       if (name === 'br') run({ break: 1 });
       else if (STYLE_TAGS[name]) {
         if (tag[1]) close(name);
-        else active.push(name);
+        else active.push(STYLE_TAGS[`${name}-${tag[3]}`] ? `${name}-${tag[3]}` : name);
       }
     } else if (token.type === 'link_open') {
       link = token.attrGet('href');

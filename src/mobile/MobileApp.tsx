@@ -6,6 +6,7 @@ import {
   Heading2,
   Highlighter,
   Italic,
+  Eraser,
   KeyboardOff,
   List,
   ListTodo,
@@ -26,6 +27,7 @@ import { StoreProvider, useStore } from '../store/StoreProvider';
 import { FONTS } from '../lib/fonts';
 import { applyTheme, resolveColorMode, THEMES } from '../lib/themes';
 import { loadUrduEngine, normalizeKey, TRANSLIT_TARGETS } from '../lib/transliterate';
+import { HIGHLIGHT_COLORS, withoutHighlightTags } from '../lib/highlight';
 import { makeBackup, readBackup } from './backup';
 import { isNative, library, readLanguageFiles, saveFile, settingsStore, shouldInstall } from './device';
 import { newId } from './noteFile';
@@ -56,7 +58,7 @@ function blankNote(title = UNTITLED, content = ''): Note {
 function displayTitle(note: Note): string {
   if (note.title && note.title !== UNTITLED) return note.title;
   const line = note.content.split('\n').find((text) => text.trim()) || '';
-  return line.replace(/^[\s#>*+-]+|[*_`~=]/g, '').trim().slice(0, 80) || UNTITLED;
+  return withoutHighlightTags(line).replace(/^[\s#>*+-]+|[*_`~=]/g, '').trim().slice(0, 80) || UNTITLED;
 }
 
 export default function MobileApp() {
@@ -365,6 +367,25 @@ function FormatBar({ editorRef, settings, onSettings }: {
 }) {
   const { transliteration } = settings;
   const target = TRANSLIT_TARGETS.find((t) => t.id === transliteration.target);
+  const [picking, setPicking] = useState(false);
+  if (picking) {
+    const pick = (color: string) => {
+      setPicking(false);
+      editorRef.current?.run(`format.highlight.${color}`);
+    };
+    return (
+      <nav className="phone-tools" aria-label="Highlight colour" onMouseDown={(e) => e.preventDefault()}>
+        <button className="phone-btn" aria-label="Back to formatting" onClick={() => setPicking(false)}><ChevronLeft /></button>
+        <div className="phone-colors">
+          {HIGHLIGHT_COLORS.map((color) => (
+            <button key={color} className={`phone-color hl-${color}`} aria-label={color} onClick={() => pick(color)} />
+          ))}
+          <button className="phone-color" aria-label="theme colour" onClick={() => pick('theme')} />
+        </div>
+        <button className="phone-btn" aria-label="Remove highlight" onClick={() => pick('none')}><Eraser /></button>
+      </nav>
+    );
+  }
   return (
     // Keeping the press from moving focus keeps the keyboard up.
     <nav className="phone-tools" onMouseDown={(e) => e.preventDefault()}>
@@ -380,7 +401,7 @@ function FormatBar({ editorRef, settings, onSettings }: {
         <button className="phone-btn" aria-label="Undo" onClick={() => editorRef.current?.undo()}><Undo2 /></button>
         <button className="phone-btn" aria-label="Redo" onClick={() => editorRef.current?.redo()}><Redo2 /></button>
         {FORMATS.map(([action, label, Icon]) => (
-          <button key={action} className="phone-btn" aria-label={label} onClick={() => editorRef.current?.run(action)}>
+          <button key={action} className="phone-btn" aria-label={label} onClick={() => (action === 'format.highlight' ? setPicking(true) : editorRef.current?.run(action))}>
             <Icon />
           </button>
         ))}
