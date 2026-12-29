@@ -114,6 +114,13 @@ function writeIosImages() {
 }
 
 function main() {
+  // The app icon is now the approved 3D logo, committed as image files
+  // (build/icon.*, public/icon*.png). This script still draws the earlier
+  // flat design, so it only runs when asked for by name.
+  if (!process.argv.includes('--earlier-design')) {
+    console.error('Not run: this would replace the current logo with the earlier design. Pass --earlier-design to do that on purpose.');
+    process.exit(1);
+  }
   const buildDir = path.join(root, 'build');
   fs.mkdirSync(buildDir, { recursive: true });
   fs.mkdirSync(path.join(root, 'public'), { recursive: true });
