@@ -13,9 +13,10 @@ Get the latest installers from [GitHub Releases](https://github.com/atifrather00
 - **macOS (Apple Silicon / arm64)**: `Nexanasikh-<version>-macOS-arm64.dmg` (or `.zip`)
 - **Windows 11 (x64)**: `Nexanasikh-<version>-Windows-x64.exe`
 
-To publish a new version: bump the version in `package.json`, commit, then push a
-`v<version>` tag — the GitHub Actions workflow builds both platforms and creates
-the release with the installers.
+To publish a new version: bump the version in `package.json` and merge to `main`.
+GitHub Actions builds the Windows installer; build the Mac ones on a Mac with
+`npm run dist:mac`. Attach all of them to a draft `v<version>` release, then
+publish it.
 
 ### Updating
 
@@ -107,7 +108,7 @@ Nexanasikh/
 ├── tests/              # Vitest unit tests
 ├── build/icon.png      # App icon (generated)
 ├── electron-builder.yml # Packaging config (macOS arm64 + Windows x64)
-└── .github/workflows/release.yml  # CI: macOS arm64 + Windows x64 builds
+└── .github/workflows/release.yml  # CI: Windows x64 build
 ```
 
 ## Scripts
@@ -126,7 +127,8 @@ Nexanasikh/
 - **macOS**: Apple Silicon (arm64) only — DMG and zip. No Intel build, as
   requested.
 - **Windows**: x64 NSIS installer.
-- CI (GitHub Actions) builds both platforms on push to `main` and on release.
+- CI (GitHub Actions) builds the Windows installer on push to `main`; Mac builds
+  are made on a Mac.
 
 There is no Intel Mac build — Nexanasikh targets macOS Apple Silicon only.
 
