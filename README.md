@@ -2,9 +2,10 @@
 
 **[Download Nexanasikh](https://atifrather001.github.io/nexanasikh/)**
 
-A free, open source, local-first Markdown editor for Urdu, Arabic and other
-right-to-left languages — inspired by [Katib](http://katibapp.com/) — built for
-**Windows 11** and **macOS Apple Silicon (Mac Studio, arm64 only)**.
+Nexanasikh is a free, open source Markdown editor for Urdu, Arabic, Hebrew and other
+right-to-left (RTL) languages, for **Mac (Apple silicon)** and **Windows 11**. Type in
+Roman letters and get Urdu or Arabic script, see a live preview, and export to PDF,
+Word or HTML. Your files stay on your computer. Inspired by [Katib](http://katibapp.com/).
 
 ## Download
 
